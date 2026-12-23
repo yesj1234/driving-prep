@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Bus, Calendar, Car, ShieldAlert } from 'lucide-react';
+import { BookOpen, Bus, Calendar, Car, ShieldAlert, WifiOff } from 'lucide-react';
 import { DashboardTab } from './components/DashboardTab';
 import { QuizTab } from './components/QuizTab';
 import { ReferenceTab } from './components/ReferenceTab';
@@ -35,12 +35,39 @@ type TabKey = 'dashboard' | 'quiz' | 'shuttle' | 'reference';
 export function App() {
   const [tab, setTab] = useState<TabKey>('dashboard');
   const [progress, setProgress] = useState<UserProgress>(loadProgress);
+  const [isOffline, setIsOffline] = useState<boolean>(() => !navigator.onLine);
+  const [offlineReady, setOfflineReady] = useState<boolean>(false);
   const [activeSession, setActiveSession] = useState<{
     testId: string;
     mode: 'study' | 'exam';
     title: string;
     questions: Array<Question & { sourceTestId: string }>;
   } | null>(null);
+
+  useEffect(() => {
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready.then(() => setOfflineReady(true)).catch(() => {});
+      const onMsg = (ev: MessageEvent) => {
+        if (ev.data?.type === 'OFFLINE_READY') setOfflineReady(true);
+      };
+      navigator.serviceWorker.addEventListener('message', onMsg);
+      return () => {
+        window.removeEventListener('online', onOnline);
+        window.removeEventListener('offline', onOffline);
+        navigator.serviceWorker.removeEventListener('message', onMsg);
+      };
+    }
+
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -158,9 +185,21 @@ export function App() {
             </div>
             <div>
               <div className="brand-title">운전면허 합격 플래너</div>
-              <div className="brand-sub">서울광명 · 2종 자동 · 160문항</div>
+              <div className="brand-sub">
+                서울광명 · 2종 자동 · 160문항
+                {isOffline ? ' · 오프라인 모드' : offlineReady ? ' · 오프라인 준비됨' : ''}
+              </div>
             </div>
           </div>
+
+          {isOffline && (
+            <span
+              className="badge"
+              style={{ background: 'rgba(251, 191, 36, 0.2)', color: '#fde68a', whiteSpace: 'nowrap' }}
+            >
+              <WifiOff size={12} /> 오프라인
+            </span>
+          )}
 
           <nav className="desktop-nav">
             {navItems.map((item) => (
