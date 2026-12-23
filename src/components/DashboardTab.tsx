@@ -1,17 +1,19 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
-  AlertTriangle,
-  BookOpen,
   Bus,
   Calendar,
-  CheckCircle2,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
   Download,
+  Flame,
   Phone,
   Play,
   Sparkles,
+  X,
 } from 'lucide-react';
 import {
-  ACADEMY_INFO,
   EXAM_DATE_OPTIONS,
   PREP_CHECKLIST,
   SHUTTLE_5,
@@ -50,231 +52,337 @@ export const DashboardTab: React.FC<Props> = ({
   onStartTest,
   onGoTab,
 }) => {
+  const dailyPlan = buildDailyPlan(progress.examDate);
+  const todayStr = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+  const defaultExpanded =
+    dailyPlan.find((d) => d.date === todayStr)?.id ??
+    dailyPlan.find((d) => d.date >= todayStr)?.id ??
+    dailyPlan[0]?.id;
+
+  const [expandedDayId, setExpandedDayId] = useState<string | null>(defaultExpanded ?? null);
+  const [showPrepSheet, setShowPrepSheet] = useState(false);
+  const [showDateSheet, setShowDateSheet] = useState(false);
+
   const totalQuestions = tests.reduce((acc, t) => acc + t.questions.length, 0);
   const answeredCount = Object.keys(progress.answeredMap).length;
   const correctCount = Object.values(progress.answeredMap).filter((v) => v.correct).length;
   const accuracy = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
   const progressPct = totalQuestions > 0 ? Math.round((answeredCount / totalQuestions) * 100) : 0;
-
-  const dailyPlan = buildDailyPlan(progress.examDate);
-  const todayStr = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
   const prepDoneCount = progress.checkedPrepIds.length;
+
+  // Next key milestone for Spotlight card
+  const nextMilestone =
+    dailyPlan.find((d) => d.date >= todayStr && d.badgeTone !== 'study') ??
+    dailyPlan[dailyPlan.length - 1];
+
+  const todayPlan =
+    dailyPlan.find((d) => d.date === todayStr) ??
+    dailyPlan.find((d) => d.recommendedTestId) ??
+    dailyPlan[0];
+  const recommendedTestId = todayPlan?.recommendedTestId ?? 'test1';
+
+  const examOpt = EXAM_DATE_OPTIONS.find((o) => o.date === progress.examDate) ?? EXAM_DATE_OPTIONS[1];
 
   return (
     <div>
-      {/* Hero */}
-      <section className="hero-card">
-        <div className="hero-top">
-          <div>
-            <div className="hero-badge">
-              <Sparkles size={13} />
-              {ACADEMY_INFO.name} · {ACADEMY_INFO.course}
-            </div>
-            <h1 className="hero-title">운전면허 필기 · 실기 합격 플래너</h1>
-            <p className="hero-sub">
-              예약 일정 · 5호차 셔틀 · 모의고사 {totalQuestions}문항을 한 곳에서 준비하세요
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn btn-ghost btn-sm" onClick={() => downloadIcs(progress.examDate)}>
-              <Download size={14} /> 캘린더(.ics) 저장
-            </button>
-            <a className="btn btn-ghost btn-sm" href={`tel:${SHUTTLE_5.driverPhone}`}>
-              <Phone size={14} /> 5호차 기사님
-            </a>
-          </div>
+      {/* 1. Toss-style Spotlight Card: Single Most Important Next Milestone */}
+      <section className="spotlight-card">
+        <div className="spotlight-pill">
+          <Sparkles size={13} />
+          다가오는 일정 · {calcDday(nextMilestone.date)}
         </div>
+        <h1 className="spotlight-title">
+          {nextMilestone.date.slice(5).replace('-', '/')}({nextMilestone.weekday}) {nextMilestone.title.split(' (')[0]}
+        </h1>
+        <p className="spotlight-desc">
+          {nextMilestone.shuttleInfo
+            ? `셔틀 5호차 · 07:26 전 전화 → 08:26 난곡사거리 탑승`
+            : '학과 12/28 · 필기 12/31까지 · 장내기능 01/04~05'}
+        </p>
 
-        <div className="dday-strip">
-          <div className="dday-pill">
-            <div className="dday-label">학과 의무교육 (3h)</div>
-            <div className="dday-value">{calcDday('2026-12-28')}</div>
-            <div className="dday-date">12/28(월) 09:00 · 101호</div>
-          </div>
-          <div className="dday-pill highlight">
-            <div className="dday-label">필기시험 목표</div>
-            <div className="dday-value">{calcDday(progress.examDate)}</div>
-            <div className="dday-date">{progress.examDate.slice(5).replace('-', '/')} (12/31 기한)</div>
-          </div>
-          <div className="dday-pill">
-            <div className="dday-label">장내 기능교육 (4h)</div>
-            <div className="dday-value">{calcDday('2027-01-04')}</div>
-            <div className="dday-date">01/04~05 09:00</div>
-          </div>
+        <div className="spotlight-actions">
+          <button
+            className="btn btn-white"
+            style={{ flex: '1 1 160px' }}
+            onClick={() => onStartTest(recommendedTestId, 'study')}
+          >
+            <Play size={16} fill="#1b64da" /> 오늘의 모의고사 시작
+          </button>
+          <a className="btn btn-glass" href={`tel:${SHUTTLE_5.driverPhone}`}>
+            <Phone size={15} /> 5호차 전화
+          </a>
         </div>
       </section>
 
-      {/* Critical warning */}
-      <div className="alert-box alert-critical" style={{ marginBottom: 16 }}>
-        <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-        <div>
-          <strong>등원 필수 규칙 2가지:</strong> ① <strong>셔틀 5호차(난곡사거리 허브약국앞 08:26)</strong>는{' '}
-          <strong>1시간 전(07:26)까지 기사님({SHUTTLE_5.driverPhone}) 전화 필수!</strong> ② 매 수업{' '}
-          <strong>입·퇴실 카드 체크 누락 시 교육 불인정</strong>(보충비 시간당 69,300원)됩니다.
-        </div>
-      </div>
-
-      {/* Progress & Exam Date Picker */}
-      <div className="grid-2" style={{ marginBottom: 16 }}>
-        <div className="card">
-          <h2 className="section-title">
-            <BookOpen size={18} color="#2563eb" /> 필기 학습 현황
-          </h2>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
-            <span style={{ fontSize: 13, color: '#475569' }}>
-              전체 풀이 <strong>{answeredCount}</strong> / {totalQuestions}문항 ({progressPct}%)
-            </span>
-            <span style={{ fontSize: 13, fontWeight: 700, color: accuracy >= 60 ? '#059669' : '#d97706' }}>
-              정답률 {accuracy}% (2종 합격 60점↑)
-            </span>
+      {/* 2. Apple Health / Toss Bento KPI Grid (4 Crisp Scannable Tiles) */}
+      <section className="bento-grid">
+        <button className="bento-tile clickable" onClick={() => setShowDateSheet(true)}>
+          <div className="bento-label">
+            <span>필기 목표일</span>
+            <ChevronRight size={15} />
           </div>
-          <div className="progress-track" style={{ marginBottom: 14 }}>
-            <div className="progress-fill" style={{ width: `${progressPct}%` }} />
-          </div>
-
-          <div className="grid-2" style={{ gap: 8, marginBottom: 12 }}>
-            <div style={{ background: '#f8fafc', padding: 10, borderRadius: 10, border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: 11, color: '#64748b' }}>오답노트 대기</div>
-              <div style={{ fontSize: 18, fontWeight: 800, color: '#dc2626' }}>{progress.wrongKeys.length}문항</div>
+          <div>
+            <div className="bento-value" style={{ color: '#ff4b4b' }}>
+              {calcDday(progress.examDate)}
             </div>
-            <div style={{ background: '#f8fafc', padding: 10, borderRadius: 10, border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: 11, color: '#64748b' }}>모의고사 응시</div>
-              <div style={{ fontSize: 18, fontWeight: 800, color: '#2563eb' }}>{progress.attempts.length}회</div>
+            <div className="bento-meta" style={{ marginTop: 4 }}>
+              {examOpt.label.replace(' (추천)', '')}
             </div>
           </div>
+        </button>
 
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => onGoTab('quiz')}>
-              <Play size={15} /> 모의고사 풀기
-            </button>
-            <button className="btn btn-secondary" onClick={() => onGoTab('shuttle')}>
-              <Bus size={15} /> 셔틀 시간표
-            </button>
+        <button className="bento-tile clickable" onClick={() => onGoTab('quiz')}>
+          <div className="bento-label">
+            <span>학습 진행</span>
+            <ChevronRight size={15} />
           </div>
-        </div>
-
-        <div className="card">
-          <h2 className="section-title">
-            <Calendar size={18} color="#2563eb" /> 필기시험 목표일 선택 (12/31까지)
-          </h2>
-          <p style={{ margin: '0 0 10px', fontSize: 12.5, color: '#64748b' }}>
-            12/28(월) 학과교육 3시간 이수 후 응시할 날짜를 고르면 하단 일정표와 캘린더(.ics)가 자동 반영됩니다.
-          </p>
-          <div className="date-pill-row">
-            {EXAM_DATE_OPTIONS.map((opt) => (
-              <button
-                key={opt.date}
-                className={`date-pill ${progress.examDate === opt.date ? 'active' : ''}`}
-                onClick={() => onChangeExamDate(opt.date)}
-                style={{ flex: '1 1 46%' }}
-              >
-                <div>{opt.label}</div>
-                <div style={{ fontSize: 11, fontWeight: 500, opacity: 0.85, marginTop: 2 }}>{opt.sublabel}</div>
-              </button>
-            ))}
+          <div>
+            <div className="bento-value">
+              {answeredCount}
+              <span style={{ fontSize: 14, fontWeight: 700, color: '#8b95a1' }}>/{totalQuestions}</span>
+            </div>
+            <div className="progress-track" style={{ height: 6, marginTop: 8 }}>
+              <div className="progress-fill" style={{ width: `${progressPct}%`, background: '#58cc02' }} />
+            </div>
+            <div className="bento-meta" style={{ marginTop: 5 }}>
+              정답률 {accuracy}% (합격 60↑)
+            </div>
           </div>
-        </div>
-      </div>
+        </button>
 
-      {/* Checklist */}
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <h2 className="section-title" style={{ margin: 0 }}>
-            <CheckCircle2 size={18} color="#059669" /> 필기시험 · 등원 필수 준비물 체크리스트
-          </h2>
-          <span className="badge badge-func">
-            {prepDoneCount} / {PREP_CHECKLIST.length} 완료
-          </span>
-        </div>
-        <div className="grid-2" style={{ gap: 10 }}>
-          {PREP_CHECKLIST.map((item) => {
-            const checked = progress.checkedPrepIds.includes(item.id);
-            return (
-              <label key={item.id} className={`check-item ${checked ? 'checked' : ''}`}>
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => onTogglePrep(item.id)}
-                />
-                <div>
-                  <div className="check-label" style={{ fontSize: 13.5, fontWeight: 700 }}>
-                    {item.label}
-                  </div>
-                  <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{item.detail}</div>
-                </div>
-              </label>
-            );
-          })}
-        </div>
-      </div>
+        <button className="bento-tile clickable" onClick={() => setShowPrepSheet(true)}>
+          <div className="bento-label">
+            <span>필수 준비물</span>
+            <ChevronRight size={15} />
+          </div>
+          <div>
+            <div className="bento-value" style={{ color: prepDoneCount === PREP_CHECKLIST.length ? '#2e7d00' : undefined }}>
+              {prepDoneCount}
+              <span style={{ fontSize: 14, fontWeight: 700, color: '#8b95a1' }}>/{PREP_CHECKLIST.length}</span>
+            </div>
+            <div className="bento-meta" style={{ marginTop: 4 }}>
+              사진 2매 · 신분증 · 16,000원
+            </div>
+          </div>
+        </button>
 
-      {/* Day-by-day Plan */}
-      <div className="card">
-        <h2 className="section-title">
-          <Calendar size={18} color="#2563eb" /> 내 일정 맞춤 합격 로드맵 (12/23 ~ 01/05)
-        </h2>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <button className="bento-tile clickable" onClick={() => onGoTab('quiz')}>
+          <div className="bento-label">
+            <span>오답노트</span>
+            <Flame size={15} color="#ff9600" />
+          </div>
+          <div>
+            <div className="bento-value" style={{ color: progress.wrongKeys.length > 0 ? '#ff9600' : '#2e7d00' }}>
+              {progress.wrongKeys.length}문항
+            </div>
+            <div className="bento-meta" style={{ marginTop: 4 }}>
+              {progress.wrongKeys.length > 0 ? '탭해서 바로 복습' : '틀린 문제 없음'}
+            </div>
+          </div>
+        </button>
+      </section>
+
+      {/* 3. Concise Accordion Roadmap (Only 1 day expanded at a time for effortless scanning) */}
+      <section className="card">
+        <div className="section-header">
+          <div>
+            <h2 className="section-title">
+              <Calendar size={18} color="#3182f6" /> 전체 일정 로드맵
+            </h2>
+            <p className="section-sub">날짜를 탭하면 세부 할 일과 셔틀 시각이 열립니다</p>
+          </div>
+          <button className="btn btn-secondary btn-sm" onClick={() => downloadIcs(progress.examDate)}>
+            <Download size={14} /> .ics
+          </button>
+        </div>
+
+        <div className="timeline-list">
           {dailyPlan.map((day) => {
-            const isToday = day.date === todayStr;
+            const isExpanded = expandedDayId === day.id;
             const isDone = progress.checkedDayIds.includes(day.id);
+            const isToday = day.date === todayStr;
+
             return (
-              <div key={day.id} className={`day-card ${isToday ? 'today' : ''} ${isDone ? 'done' : ''}`}>
-                <div className="day-header">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <input
-                      type="checkbox"
-                      checked={isDone}
-                      onChange={() => onToggleDay(day.id)}
-                      style={{ width: 17, height: 17, accentColor: '#059669' }}
-                      aria-label={`${day.date} 완료`}
-                    />
-                    <strong style={{ fontSize: 14 }}>
-                      {day.date.slice(5).replace('-', '/')} ({day.weekday})
-                    </strong>
-                    <span className={`badge badge-${day.badgeTone}`}>{day.badge}</span>
-                    {isToday && <span className="badge badge-warn">TODAY</span>}
+              <div
+                key={day.id}
+                className={`timeline-row ${isExpanded ? 'expanded' : ''} ${isDone ? 'done' : ''}`}
+              >
+                <button
+                  className="timeline-trigger"
+                  onClick={() => setExpandedDayId(isExpanded ? null : day.id)}
+                >
+                  <div className={`timeline-date-chip ${day.badgeTone}`}>
+                    <div style={{ fontSize: 13, fontWeight: 800, lineHeight: 1.2 }}>
+                      {day.date.slice(5).replace('-', '/')}
+                    </div>
+                    <div style={{ fontSize: 11, fontWeight: 600 }}>{day.weekday}요일</div>
                   </div>
-                  {day.recommendedTestId && (
-                    <button
-                      className="btn btn-primary btn-sm"
-                      onClick={() => onStartTest(day.recommendedTestId!, 'study')}
+
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                      <span
+                        className={`badge ${
+                          day.badgeTone === 'exam'
+                            ? 'badge-red'
+                            : day.badgeTone === 'class'
+                              ? 'badge-blue'
+                              : day.badgeTone === 'func'
+                                ? 'badge-green'
+                                : 'badge-gray'
+                        }`}
+                      >
+                        {day.badge}
+                      </span>
+                      {isToday && <span className="badge badge-gold">오늘</span>}
+                      {isDone && <span className="badge badge-green">완료</span>}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 14.5,
+                        fontWeight: 700,
+                        color: '#191f28',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: isExpanded ? 'normal' : 'nowrap',
+                      }}
                     >
-                      <Play size={13} /> 바로 풀기
-                    </button>
-                  )}
-                </div>
+                      {day.title}
+                    </div>
+                  </div>
 
-                <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>{day.title}</div>
+                  {isExpanded ? <ChevronUp size={18} color="#8b95a1" /> : <ChevronDown size={18} color="#8b95a1" />}
+                </button>
 
-                {day.shuttleInfo && (
-                  <div
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      fontSize: 12,
-                      fontWeight: 600,
-                      color: '#1d4ed8',
-                      background: '#eff6ff',
-                      padding: '5px 10px',
-                      borderRadius: 8,
-                      margin: '4px 0 6px',
-                    }}
-                  >
-                    <Bus size={14} /> {day.shuttleInfo}
+                {isExpanded && (
+                  <div className="timeline-body">
+                    {day.shuttleInfo && (
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          marginTop: 12,
+                          padding: '10px 12px',
+                          borderRadius: 12,
+                          background: '#e8f3ff',
+                          color: '#1b64da',
+                          fontSize: 13,
+                          fontWeight: 700,
+                        }}
+                      >
+                        <Bus size={16} style={{ flexShrink: 0 }} />
+                        <span>{day.shuttleInfo}</span>
+                      </div>
+                    )}
+
+                    <ul className="clean-list">
+                      {day.tasks.map((t, i) => (
+                        <li key={i}>
+                          <span style={{ color: '#3182f6', fontWeight: 800 }}>•</span>
+                          <span>{t}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+                      {day.recommendedTestId && (
+                        <button
+                          className="btn btn-primary btn-sm"
+                          style={{ flex: 1 }}
+                          onClick={() => onStartTest(day.recommendedTestId!, 'study')}
+                        >
+                          <Play size={14} fill="#fff" /> 이 날의 모의고사 풀기
+                        </button>
+                      )}
+                      <button
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => onToggleDay(day.id)}
+                      >
+                        <Check size={14} /> {isDone ? '완료 해제' : '완료 표시'}
+                      </button>
+                    </div>
                   </div>
                 )}
-
-                <ul className="day-tasks">
-                  {day.tasks.map((t, i) => (
-                    <li key={i}>{t}</li>
-                  ))}
-                </ul>
               </div>
             );
           })}
         </div>
-      </div>
+      </section>
+
+      {/* Bottom Sheet: Prep Checklist */}
+      {showPrepSheet && (
+        <div className="sheet-backdrop" onClick={() => setShowPrepSheet(false)}>
+          <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="section-header">
+              <div>
+                <h3 className="section-title">필기시험 · 등원 필수 준비물</h3>
+                <p className="section-sub">{prepDoneCount}/{PREP_CHECKLIST.length}개 준비 완료</p>
+              </div>
+              <button className="icon-btn" onClick={() => setShowPrepSheet(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="check-list">
+              {PREP_CHECKLIST.map((item) => {
+                const checked = progress.checkedPrepIds.includes(item.id);
+                return (
+                  <div
+                    key={item.id}
+                    className={`check-row ${checked ? 'checked' : ''}`}
+                    onClick={() => onTogglePrep(item.id)}
+                  >
+                    <div className="check-circle">{checked && <Check size={14} strokeWidth={3} />}</div>
+                    <div style={{ flex: 1 }}>
+                      <div className="check-title" style={{ fontSize: 14.5, fontWeight: 700 }}>
+                        {item.label}
+                      </div>
+                      <div style={{ fontSize: 12.5, color: '#64748b', marginTop: 2 }}>{item.detail}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom Sheet: Target Exam Date Picker */}
+      {showDateSheet && (
+        <div className="sheet-backdrop" onClick={() => setShowDateSheet(false)}>
+          <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="section-header">
+              <div>
+                <h3 className="section-title">필기시험 목표일 변경</h3>
+                <p className="section-sub">12/28 학과수료 후 12/31 기한 내 선택</p>
+              </div>
+              <button className="icon-btn" onClick={() => setShowDateSheet(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="check-list">
+              {EXAM_DATE_OPTIONS.map((opt) => {
+                const active = progress.examDate === opt.date;
+                return (
+                  <div
+                    key={opt.date}
+                    className={`check-row ${active ? 'checked' : ''}`}
+                    onClick={() => {
+                      onChangeExamDate(opt.date);
+                      setShowDateSheet(false);
+                    }}
+                  >
+                    <div className="check-circle">{active && <Check size={14} strokeWidth={3} />}</div>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: 15, fontWeight: 700 }}>{opt.label}</div>
+                      <div style={{ fontSize: 12.5, color: '#4e5968', marginTop: 2 }}>{opt.sublabel}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

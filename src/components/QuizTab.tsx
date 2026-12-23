@@ -1,14 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
   Bookmark,
   CheckCircle2,
   Clock,
   FileImage,
+  Flame,
   Grid,
+  Play,
   RotateCcw,
   Shuffle,
+  Star,
   Trophy,
   X,
   XCircle,
@@ -46,6 +47,7 @@ interface Props {
 }
 
 const CIRCLED = ['①', '②', '③', '④', '⑤'];
+const UNIT_COLORS = ['#58cc02', '#1cb0f6', '#a855f7', '#ff9600'];
 
 function arraysEqualSorted(a: number[], b: number[]) {
   if (a.length !== b.length) return false;
@@ -75,6 +77,9 @@ export const QuizTab: React.FC<Props> = ({
   const [selections, setSelections] = useState<Record<number, number[]>>({});
   const [checkedMap, setCheckedMap] = useState<Record<number, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [showCompleteScreen, setShowCompleteScreen] = useState(false);
+  const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(40 * 60);
   const [lightboxImg, setLightboxImg] = useState<{ src: string; caption: string } | null>(null);
   const [lightboxZoom, setLightboxZoom] = useState<1 | 2 | 3>(1);
@@ -86,6 +91,9 @@ export const QuizTab: React.FC<Props> = ({
     setSelections({});
     setCheckedMap({});
     setSubmitted(false);
+    setShowCompleteScreen(false);
+    setStreak(0);
+    setBestStreak(0);
     setSecondsLeft(40 * 60);
     setShowNav(false);
   }, [activeSession?.testId, activeSession?.mode, activeSession?.title]);
@@ -125,8 +133,13 @@ export const QuizTab: React.FC<Props> = ({
     setLightboxImg({ src, caption });
   };
 
-  // Hub view when no session active
+  // ==================== DUOLINGO-STYLE LEARNING PATH HUB ====================
   if (!activeSession) {
+    const totalQuestions = allQuestionsMap.size;
+    const solvedTotal = Object.keys(progress.answeredMap).length;
+    const correctTotal = Object.values(progress.answeredMap).filter((v) => v.correct).length;
+    const accuracy = solvedTotal > 0 ? Math.round((correctTotal / solvedTotal) * 100) : 0;
+
     const wrongQuestions = progress.wrongKeys
       .map((k) => allQuestionsMap.get(k))
       .filter((x): x is Question & { sourceTestId: string } => Boolean(x));
@@ -138,156 +151,222 @@ export const QuizTab: React.FC<Props> = ({
     const startRandom40 = () => {
       const pool = Array.from(allQuestionsMap.values());
       const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 40);
-      onStartSession('random-40', 'exam', shuffled, '랜덤 실전 모의고사 (40문항 · 40분)');
+      onStartSession('random-40', 'exam', shuffled, '랜덤 실전 40문항');
     };
+
+    // Determine next recommended incomplete unit
+    const nextUnitIdx = tests.findIndex((t) => {
+      const solved = t.questions.filter((q) => progress.answeredMap[`${t.id}:${q.num}`]).length;
+      return solved < t.questions.length;
+    });
+    const activeUnitIdx = nextUnitIdx === -1 ? 0 : nextUnitIdx;
 
     return (
       <div>
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h2 className="section-title">
-            <Trophy size={18} color="#2563eb" /> 필기 모의고사 센터 (총 {allQuestionsMap.size}문항)
-          </h2>
-          <p style={{ margin: '0 0 14px', fontSize: 13.5, color: '#475569' }}>
-            2종 보통 필기시험은 <strong>40문항 · 40분 · 60점 이상 합격</strong>(1종 70점 이상)입니다.
-            모바일에서는 <strong>좌·우 스와이프</strong>로 문제를 바로 넘길 수 있습니다.
-          </p>
-
-          <div className="grid-3">
-            <button className="btn btn-primary" onClick={startRandom40}>
-              <Shuffle size={16} /> 랜덤 40문항 실전 모의고사
-            </button>
-            <button
-              className="btn btn-danger-soft"
-              disabled={wrongQuestions.length === 0}
-              onClick={() =>
-                onStartSession(
-                  'wrong-review',
-                  'study',
-                  wrongQuestions,
-                  `오답노트 집중 복습 (${wrongQuestions.length}문항)`
-                )
-              }
-            >
-              <RotateCcw size={16} /> 오답노트 복습 ({wrongQuestions.length})
-            </button>
-            <button
-              className="btn btn-secondary"
-              disabled={bookmarkedQuestions.length === 0}
-              onClick={() =>
-                onStartSession(
-                  'bookmarks',
-                  'study',
-                  bookmarkedQuestions,
-                  `북마크 문제 (${bookmarkedQuestions.length}문항)`
-                )
-              }
-            >
-              <Bookmark size={16} /> 북마크 모아보기 ({bookmarkedQuestions.length})
-            </button>
+        {/* Duolingo-style compact top stats bar */}
+        <div className="duo-stats-bar">
+          <div className="duo-stat-chip" style={{ color: '#2e7d00' }}>
+            <Star size={18} fill="#58cc02" color="#58cc02" />
+            {solvedTotal}/{totalQuestions}
+          </div>
+          <div className="duo-stat-chip" style={{ color: '#1b64da' }}>
+            <Trophy size={17} color="#3182f6" />
+            정답률 {accuracy}%
+          </div>
+          <div className="duo-stat-chip" style={{ color: '#b91c1c' }}>
+            <Flame size={18} color="#ff4b4b" />
+            오답 {wrongQuestions.length}
           </div>
         </div>
 
-        <div className="grid-2">
-          {tests.map((test) => {
-            const solvedInTest = test.questions.filter(
-              (q) => progress.answeredMap[`${test.id}:${q.num}`]
-            ).length;
-            const correctInTest = test.questions.filter(
-              (q) => progress.answeredMap[`${test.id}:${q.num}`]?.correct
-            ).length;
-            const bestAttempt = progress.attempts
-              .filter((a) => a.testId === test.id)
-              .sort((a, b) => b.score - a.score)[0];
+        {/* 3 Clean Quick Mode Pills */}
+        <div className="quick-mode-row">
+          <button className="quick-mode-btn" onClick={startRandom40}>
+            <Shuffle size={19} color="#3182f6" />
+            <span>랜덤 40문항</span>
+          </button>
+          <button
+            className="quick-mode-btn"
+            disabled={wrongQuestions.length === 0}
+            onClick={() =>
+              onStartSession('wrong-review', 'study', wrongQuestions, `오답 복습 (${wrongQuestions.length}문항)`)
+            }
+          >
+            <RotateCcw size={19} color="#ff4b4b" />
+            <span>오답 복습 ({wrongQuestions.length})</span>
+          </button>
+          <button
+            className="quick-mode-btn"
+            disabled={bookmarkedQuestions.length === 0}
+            onClick={() =>
+              onStartSession('bookmarks', 'study', bookmarkedQuestions, `북마크 (${bookmarkedQuestions.length}문항)`)
+            }
+          >
+            <Bookmark size={19} color="#ff9600" />
+            <span>북마크 ({bookmarkedQuestions.length})</span>
+          </button>
+        </div>
 
-            return (
-              <div key={test.id} className="test-card">
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <span className="badge badge-study">{test.stage}</span>
-                    <span style={{ fontSize: 12, color: '#64748b' }}>권장 {test.recommendedDate.slice(5)}</span>
-                  </div>
-                  <h3 style={{ margin: '0 0 4px', fontSize: 18, fontWeight: 800 }}>{test.title}</h3>
-                  <p style={{ margin: '0 0 12px', fontSize: 13, color: '#64748b' }}>{test.subtitle}</p>
+        {/* Stepped Duolingo Unit Path */}
+        {tests.map((test, tIdx) => {
+          const solved = test.questions.filter((q) => progress.answeredMap[`${test.id}:${q.num}`]).length;
+          const pct = Math.round((solved / Math.max(1, test.questions.length)) * 100);
+          const bestAttempt = progress.attempts
+            .filter((a) => a.testId === test.id)
+            .sort((a, b) => b.score - a.score)[0];
+          const isCurrent = tIdx === activeUnitIdx;
+          const unitColor = UNIT_COLORS[tIdx % UNIT_COLORS.length];
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#475569', marginBottom: 6 }}>
-                    <span>풀이 {solvedInTest}/{test.questions.length} · 정답 {correctInTest}개</span>
+          return (
+            <div key={test.id} className={`duo-path-card ${isCurrent ? 'active-unit' : ''}`}>
+              <div className="duo-unit-header">
+                <div className="duo-unit-orb" style={{ background: unitColor }}>
+                  {tIdx + 1}
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 3 }}>
+                    <span className="badge badge-gray">{test.stage}</span>
+                    <span style={{ fontSize: 12, color: '#8b95a1', fontWeight: 600 }}>
+                      권장 {test.recommendedDate.slice(5)}
+                    </span>
                     {bestAttempt && (
-                      <strong style={{ color: bestAttempt.passed2 ? '#059669' : '#dc2626' }}>
-                        최고 {bestAttempt.score}점 {bestAttempt.passed2 ? '(합격)' : '(미달)'}
-                      </strong>
+                      <span className={`badge ${bestAttempt.passed2 ? 'badge-green' : 'badge-red'}`}>
+                        최고 {bestAttempt.score}점
+                      </span>
                     )}
                   </div>
-                  <div className="progress-track">
-                    <div
-                      className="progress-fill"
-                      style={{ width: `${Math.round((solvedInTest / Math.max(1, test.questions.length)) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    className="btn btn-primary btn-sm"
-                    style={{ flex: 1 }}
-                    onClick={() => onStartSession(test.id, 'study')}
-                  >
-                    학습 모드 (즉시 해설)
-                  </button>
-                  <button
-                    className="btn btn-secondary btn-sm"
-                    style={{ flex: 1 }}
-                    onClick={() => onStartSession(test.id, 'exam')}
-                  >
-                    <Clock size={14} /> 실전 40분
-                  </button>
+                  <div style={{ fontSize: 18, fontWeight: 800, letterSpacing: '-0.02em' }}>{test.title}</div>
+                  <div style={{ fontSize: 13, color: '#4e5968', marginTop: 1 }}>{test.subtitle}</div>
                 </div>
               </div>
-            );
-          })}
-        </div>
 
-        {progress.attempts.length > 0 && (
-          <div className="card" style={{ marginTop: 16 }}>
-            <h3 className="section-title">최근 모의고사 기록</h3>
-            <div style={{ overflowX: 'auto' }}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>회차</th>
-                    <th>모드</th>
-                    <th>정답</th>
-                    <th>점수</th>
-                    <th>2종 판정</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...progress.attempts]
-                    .reverse()
-                    .slice(0, 8)
-                    .map((a, i) => (
-                      <tr key={i}>
-                        <td><strong>{a.testId}</strong></td>
-                        <td>{a.mode === 'exam' ? '실전' : '학습'}</td>
-                        <td>{a.correctCount}/{a.totalCount}</td>
-                        <td><strong>{a.score}점</strong></td>
-                        <td>
-                          <span className={`badge ${a.passed2 ? 'badge-func' : 'badge-exam'}`}>
-                            {a.passed2 ? '합격' : '불합격'}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+                <div className="duo-progress-track" style={{ height: 11 }}>
+                  <div className="duo-progress-fill" style={{ width: `${pct}%`, background: unitColor }} />
+                </div>
+                <span style={{ fontSize: 12.5, fontWeight: 800, color: '#4e5968', minWidth: 44, textAlign: 'right' }}>
+                  {solved}/{test.questions.length}
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1.35fr 1fr', gap: 8 }}>
+                <button
+                  className={`duo-btn ${isCurrent ? 'duo-btn-green' : 'duo-btn-blue'}`}
+                  style={{ padding: '12px 14px', fontSize: 14.5 }}
+                  onClick={() => onStartSession(test.id, 'study')}
+                >
+                  <Play size={16} fill="#fff" /> {solved > 0 && solved < 40 ? '이어 학습하기' : '학습 시작'}
+                </button>
+                <button
+                  className="duo-btn duo-btn-outline"
+                  style={{ padding: '12px 12px', fontSize: 14 }}
+                  onClick={() => onStartSession(test.id, 'exam')}
+                >
+                  <Clock size={15} /> 실전 40분
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })}
       </div>
     );
   }
 
-  // Active Quiz Runner
+  // ==================== SESSION COMPLETE CELEBRATION SCREEN ====================
   const questions = activeSession.questions;
+  const computeScore = () => {
+    let earned = 0;
+    let maxPts = 0;
+    let correctCnt = 0;
+    questions.forEach((item, i) => {
+      const w = calcQuestionWeight(item);
+      maxPts += w;
+      if (arraysEqualSorted(selections[i] ?? [], item.answers)) {
+        earned += w;
+        correctCnt += 1;
+      }
+    });
+    const score = maxPts > 0 ? Math.round((earned / maxPts) * 100) : 0;
+    return { score, correctCnt };
+  };
+
+  if (showCompleteScreen) {
+    const { score, correctCnt } = computeScore();
+    const passed2 = score >= 60;
+    const wrongInSession = questions.filter((item, i) => !arraysEqualSorted(selections[i] ?? [], item.answers));
+
+    return (
+      <div style={{ padding: '40px 20px', textAlign: 'center', maxWidth: 460, margin: '0 auto' }}>
+        <div
+          style={{
+            width: 92,
+            height: 92,
+            borderRadius: 28,
+            background: passed2 ? '#e7f9d7' : '#fff4e0',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            margin: '0 auto 20px',
+          }}
+        >
+          <Trophy size={46} color={passed2 ? '#58cc02' : '#ff9600'} />
+        </div>
+        <h2 style={{ margin: '0 0 6px', fontSize: 24, fontWeight: 900, letterSpacing: '-0.03em' }}>
+          {passed2 ? '2종 보통 합격 기준 돌파!' : '학습 완료! 오답만 잡으면 합격'}
+        </h2>
+        <p style={{ margin: '0 0 24px', fontSize: 14.5, color: '#4e5968' }}>
+          {activeSession.title} · 틀린 문항은 오답노트에 자동 저장됐어요
+        </p>
+
+        <div className="bento-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', marginBottom: 24 }}>
+          <div className="bento-tile" style={{ alignItems: 'center', border: '1.5px solid #e5e8eb' }}>
+            <div className="bento-label">환산 점수</div>
+            <div className="bento-value" style={{ color: passed2 ? '#2e7d00' : '#ff9600' }}>{score}점</div>
+          </div>
+          <div className="bento-tile" style={{ alignItems: 'center', border: '1.5px solid #e5e8eb' }}>
+            <div className="bento-label">정답</div>
+            <div className="bento-value">{correctCnt}/{questions.length}</div>
+          </div>
+          <div className="bento-tile" style={{ alignItems: 'center', border: '1.5px solid #e5e8eb' }}>
+            <div className="bento-label">최대 콤보</div>
+            <div className="bento-value" style={{ color: '#ff9600' }}>{bestStreak}🔥</div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {wrongInSession.length > 0 && (
+            <button
+              className="duo-btn duo-btn-blue"
+              onClick={() =>
+                onStartSession(
+                  'wrong-review',
+                  'study',
+                  wrongInSession,
+                  `방금 틀린 ${wrongInSession.length}문항 복습`
+                )
+              }
+            >
+              <RotateCcw size={18} /> 틀린 {wrongInSession.length}문항 바로 복습하기
+            </button>
+          )}
+          <button className="duo-btn duo-btn-green" onClick={onExitSession}>
+            학습 홈으로 돌아가기
+          </button>
+          <button
+            className="duo-btn duo-btn-outline"
+            onClick={() => {
+              setShowCompleteScreen(false);
+              setIdx(0);
+            }}
+          >
+            전체 문제 해설 다시 보기
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ==================== DISTRACTION-FREE DUOLINGO SESSION ====================
   const q = questions[idx];
   const qKey = `${q.sourceTestId}:${q.num}`;
   const selected = selections[idx] ?? [];
@@ -295,8 +374,10 @@ export const QuizTab: React.FC<Props> = ({
   const isRevealed = (isStudy && Boolean(checkedMap[idx])) || submitted;
   const isCorrect = arraysEqualSorted(selected, q.answers);
   const isBookmarked = progress.bookmarks.includes(qKey);
+  const requiredSelectCount = q.multiSelect ? q.answers.length : 1;
+  const canCheck = selected.length === requiredSelectCount;
 
-  const handleChoose = (choiceNum: number) => {
+  const handleSelectChoice = (choiceNum: number) => {
     if (isRevealed) return;
     if (q.multiSelect) {
       let next: number[];
@@ -306,29 +387,31 @@ export const QuizTab: React.FC<Props> = ({
         next = [...selected, choiceNum].slice(-2);
       }
       setSelections((prev) => ({ ...prev, [idx]: next }));
-      if (isStudy && next.length === q.answers.length) {
-        const ok = arraysEqualSorted(next, q.answers);
-        setCheckedMap((prev) => ({ ...prev, [idx]: true }));
-        onRecordAnswer(qKey, next, ok);
-        if (ok && activeSession.testId === 'wrong-review') {
-          onRemoveWrong(qKey);
-        }
-      }
     } else {
-      const next = [choiceNum];
-      setSelections((prev) => ({ ...prev, [idx]: next }));
-      if (isStudy) {
-        const ok = arraysEqualSorted(next, q.answers);
-        setCheckedMap((prev) => ({ ...prev, [idx]: true }));
-        onRecordAnswer(qKey, next, ok);
-        if (ok && activeSession.testId === 'wrong-review') {
-          onRemoveWrong(qKey);
-        }
-      }
+      setSelections((prev) => ({ ...prev, [idx]: [choiceNum] }));
     }
   };
 
-  const handleSubmitExam = () => {
+  const handleCheckCurrent = () => {
+    if (!canCheck || isRevealed) return;
+    const ok = arraysEqualSorted(selected, q.answers);
+    setCheckedMap((prev) => ({ ...prev, [idx]: true }));
+    onRecordAnswer(qKey, selected, ok);
+    if (ok) {
+      setStreak((s) => {
+        const ns = s + 1;
+        setBestStreak((b) => Math.max(b, ns));
+        return ns;
+      });
+      if (activeSession.testId === 'wrong-review') {
+        onRemoveWrong(qKey);
+      }
+    } else {
+      setStreak(0);
+    }
+  };
+
+  const handleFinishSession = () => {
     let earned = 0;
     let maxPts = 0;
     let correctCnt = 0;
@@ -345,7 +428,16 @@ export const QuizTab: React.FC<Props> = ({
     });
     const score = maxPts > 0 ? Math.round((earned / maxPts) * 100) : 0;
     setSubmitted(true);
+    setShowCompleteScreen(true);
     onFinishAttempt(activeSession.testId, activeSession.mode, correctCnt, questions.length, score);
+  };
+
+  const handleContinue = () => {
+    if (idx < questions.length - 1) {
+      setIdx((i) => i + 1);
+    } else {
+      handleFinishSession();
+    }
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -358,190 +450,102 @@ export const QuizTab: React.FC<Props> = ({
     const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
     const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
     touchStartRef.current = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.45) {
-      if (dx < 0 && idx < questions.length - 1) {
-        setIdx((i) => Math.min(questions.length - 1, i + 1));
-      } else if (dx > 0 && idx > 0) {
-        setIdx((i) => Math.max(0, i - 1));
-      }
+    if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      if (dx < 0 && idx < questions.length - 1) setIdx((i) => i + 1);
+      else if (dx > 0 && idx > 0) setIdx((i) => i - 1);
     }
   };
 
   const minutes = Math.floor(secondsLeft / 60);
   const seconds = secondsLeft % 60;
-  const answeredTotal = Object.keys(selections).filter((k) => (selections[Number(k)]?.length ?? 0) > 0).length;
   const pct = Math.round(((idx + 1) / questions.length) * 100);
-
-  let examResultBanner = null;
-  if (submitted) {
-    let earned = 0;
-    let maxPts = 0;
-    let correctCnt = 0;
-    questions.forEach((item, i) => {
-      const w = calcQuestionWeight(item);
-      maxPts += w;
-      if (arraysEqualSorted(selections[i] ?? [], item.answers)) {
-        earned += w;
-        correctCnt += 1;
-      }
-    });
-    const score = maxPts > 0 ? Math.round((earned / maxPts) * 100) : 0;
-    const pass2 = score >= 60;
-    examResultBanner = (
-      <div
-        className={`alert-box ${pass2 ? 'alert-info' : 'alert-critical'}`}
-        style={{ marginBottom: 14, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}
-      >
-        <div>
-          <strong style={{ fontSize: 15.5 }}>
-            {pass2 ? '🎉 2종 보통 합격 기준 달성!' : '💪 조금만 더 복습하면 합격!'} — {score}점 ({correctCnt}/{questions.length})
-          </strong>
-          <div style={{ fontSize: 12.5, marginTop: 2 }}>
-            틀린 문항은 오답노트에 자동 저장되었습니다.
-          </div>
-        </div>
-        <button className="btn btn-primary btn-sm" onClick={onExitSession}>
-          목록으로
-        </button>
-      </div>
-    );
-  }
-
+  const answeredTotal = Object.keys(selections).filter((k) => (selections[Number(k)]?.length ?? 0) > 0).length;
   const baseUrl = import.meta.env.BASE_URL;
   const cropImgUrl = q.cropImage ? `${baseUrl}${q.cropImage}` : null;
   const pageImgUrl = q.imagePage ? `${baseUrl}images/pages/${q.imagePage}.jpg` : null;
 
   return (
-    <div className="quiz-runner-wrap">
-      {/* Compact Sticky Quiz Top Bar */}
-      <div className="quiz-topbar">
-        <div className="quiz-topbar-row">
-          <button className="btn btn-secondary btn-sm" onClick={onExitSession}>
-            <ArrowLeft size={15} /> 목록
-          </button>
-          <div className="quiz-topbar-title">
-            <span className="quiz-title-text">{activeSession.title}</span>
-            <strong style={{ color: '#2563eb', whiteSpace: 'nowrap' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+      {/* Duolingo-style clean progress header */}
+      <div className="duo-session-header">
+        <button className="icon-btn" onClick={onExitSession} aria-label="나가기">
+          <X size={20} />
+        </button>
+
+        <div className="duo-progress-track">
+          <div className="duo-progress-fill" style={{ width: `${pct}%` }} />
+        </div>
+
+        {isStudy ? (
+          streak >= 2 ? (
+            <span className="badge badge-gold" style={{ fontSize: 13, padding: '5px 10px' }}>
+              <Flame size={14} /> {streak}
+            </span>
+          ) : (
+            <span style={{ fontSize: 13.5, fontWeight: 800, color: '#4e5968', minWidth: 42, textAlign: 'right' }}>
               {idx + 1}/{questions.length}
-            </strong>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            {activeSession.mode === 'exam' && !submitted && (
-              <span className="badge badge-warn" style={{ fontSize: 12, padding: '4px 8px' }}>
-                <Clock size={12} /> {String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
-              </span>
-            )}
-            {!submitted && (
-              <button className="btn btn-primary btn-sm" onClick={handleSubmitExam}>
-                채점
-              </button>
-            )}
-          </div>
-        </div>
-        <div className="progress-track" style={{ height: 5, marginTop: 8 }}>
-          <div className="progress-fill" style={{ width: `${pct}%` }} />
-        </div>
+            </span>
+          )
+        ) : (
+          <span className="badge badge-gold" style={{ fontSize: 12.5 }}>
+            <Clock size={13} /> {String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
+          </span>
+        )}
+
+        <button className="icon-btn" onClick={() => setShowNav(true)} aria-label="문항표">
+          <Grid size={18} />
+        </button>
       </div>
 
-      {examResultBanner}
-
-      {showNav && (
-        <div className="card" style={{ marginBottom: 14, padding: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <strong style={{ fontSize: 13 }}>문항 이동 ({answeredTotal}/{questions.length} 응답)</strong>
-            <button className="btn btn-secondary btn-sm" onClick={() => setShowNav(false)}>
-              닫기
-            </button>
-          </div>
-          <div className="q-nav-grid">
-            {questions.map((item, i) => {
-              const sel = selections[i] ?? [];
-              const rev = (isStudy && checkedMap[i]) || submitted;
-              let cls = 'q-nav-dot';
-              if (i === idx) cls += ' current';
-              if (rev) {
-                cls += arraysEqualSorted(sel, item.answers) ? ' correct' : ' wrong';
-              } else if (sel.length > 0) {
-                cls += ' answered';
-              }
-              return (
-                <button
-                  key={i}
-                  className={cls}
-                  onClick={() => {
-                    setIdx(i);
-                    setShowNav(false);
-                  }}
-                >
-                  {i + 1}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Question Card with Left/Right Swipe Support */}
-      <div
-        className="quiz-question-box"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span className="badge badge-study">
-              문제 {q.num} {q.bankNo ? `(공개 ${q.bankNo})` : ''}
-            </span>
-            {q.multiSelect && <span className="badge badge-exam">정답 2개</span>}
-            {q.type === 'sign' && <span className="badge badge-warn">안전표지</span>}
-            {(q.type === 'photo' || q.type === 'illustration') && <span className="badge badge-class">사진·상황</span>}
-            {q.type === 'video_ref' && <span className="badge badge-warn">동영상형</span>}
+      {/* Main Focused Question Stage */}
+      <div className="duo-stage" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <span className="badge badge-blue">문제 {q.num}</span>
+            {q.multiSelect && <span className="badge badge-red">2개 선택</span>}
+            {q.type === 'sign' && <span className="badge badge-gold">안전표지</span>}
+            {(q.type === 'photo' || q.type === 'illustration') && <span className="badge badge-gray">상황형</span>}
           </div>
           <button
-            className="btn btn-secondary btn-sm"
+            className="icon-btn"
+            style={{ width: 34, height: 34, color: isBookmarked ? '#ff9600' : undefined }}
             onClick={() => onToggleBookmark(qKey)}
-            style={{ color: isBookmarked ? '#d97706' : undefined }}
+            aria-label="북마크"
           >
-            <Bookmark size={14} fill={isBookmarked ? '#d97706' : 'none'} />
-            {isBookmarked ? '저장됨' : '북마크'}
+            <Bookmark size={17} fill={isBookmarked ? '#ff9600' : 'none'} />
           </button>
         </div>
 
-        <h3 style={{ margin: '0 0 8px', fontSize: 16.5, fontWeight: 700, lineHeight: 1.55 }}>{q.question}</h3>
+        <h2 className="duo-question-stem">{q.question}</h2>
 
         {q.conditions && q.conditions.length > 0 && (
-          <div className="condition-box">
+          <div className="duo-condition-chips">
             {q.conditions.map((c, i) => (
-              <div key={i}>▪ {c}</div>
+              <span key={i} className="duo-condition-chip">
+                {c}
+              </span>
             ))}
           </div>
         )}
 
         {(cropImgUrl || pageImgUrl) && (
-          <div className="quiz-img-wrap">
+          <div className="duo-img-card">
             {cropImgUrl && (
               <img
                 src={cropImgUrl}
                 alt={`문제 ${q.num} 그림`}
-                className="quiz-img"
-                onClick={() => openLightbox(cropImgUrl, `문제 ${q.num} 확대 이미지`)}
+                onClick={() => openLightbox(cropImgUrl, `문제 ${q.num} 확대`)}
               />
             )}
             <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 8 }}>
               {cropImgUrl && (
-                <button
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => openLightbox(cropImgUrl, `문제 ${q.num} 그림 확대`)}
-                >
-                  <ZoomIn size={13} /> 그림 확대
+                <button className="btn btn-secondary btn-sm" onClick={() => openLightbox(cropImgUrl, `문제 ${q.num} 확대`)}>
+                  <ZoomIn size={14} /> 크게 보기
                 </button>
               )}
               {pageImgUrl && (
-                <button
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => openLightbox(pageImgUrl, `문제지 원본 (${q.imagePage})`)}
-                >
-                  <FileImage size={13} /> 원본 페이지
+                <button className="btn btn-secondary btn-sm" onClick={() => openLightbox(pageImgUrl, `원본 (${q.imagePage})`)}>
+                  <FileImage size={14} /> 원본 페이지
                 </button>
               )}
             </div>
@@ -549,18 +553,28 @@ export const QuizTab: React.FC<Props> = ({
         )}
 
         {q.type === 'video_ref' && (
-          <div className="alert-box alert-warning" style={{ margin: '10px 0' }}>
-            동영상형 공개문제(교재 내 &quot;홈페이지 참조&quot;)입니다. 실제 시험에서는 영상이 재생되며, 교재 정답 기준 핵심 개념을 익혀두세요.
+          <div
+            style={{
+              marginTop: 14,
+              padding: '10px 14px',
+              borderRadius: 12,
+              background: '#fff4e0',
+              color: '#92400e',
+              fontSize: 13.5,
+              fontWeight: 600,
+            }}
+          >
+            동영상형 공개문제입니다. 실제 시험에서는 영상이 재생되며, 교재 정답 기준 핵심 원칙을 익혀두세요.
           </div>
         )}
 
-        {/* Choices */}
-        <div className="choice-list">
+        {/* Duolingo Chunky Tactile Choice Cards */}
+        <div className="duo-choices">
           {q.choices.map((choiceText, cIdx) => {
             const cNum = cIdx + 1;
             const isSel = selected.includes(cNum);
             const isAns = q.answers.includes(cNum);
-            let cls = 'choice-btn';
+            let cls = 'duo-choice';
             if (isRevealed) {
               if (isAns) cls += ' correct';
               else if (isSel && !isAns) cls += ' wrong';
@@ -568,74 +582,122 @@ export const QuizTab: React.FC<Props> = ({
               cls += ' selected';
             }
             return (
-              <button key={cNum} className={cls} onClick={() => handleChoose(cNum)}>
-                <span className="choice-num">{cNum}</span>
+              <button key={cNum} className={cls} disabled={isRevealed} onClick={() => handleSelectChoice(cNum)}>
+                <span className="duo-choice-badge">{cNum}</span>
                 <span style={{ flex: 1 }}>{choiceText}</span>
-                {isRevealed && isAns && <CheckCircle2 size={18} color="#059669" style={{ flexShrink: 0 }} />}
-                {isRevealed && isSel && !isAns && <XCircle size={18} color="#dc2626" style={{ flexShrink: 0 }} />}
+                {isRevealed && isAns && <CheckCircle2 size={20} color="#58cc02" style={{ flexShrink: 0 }} />}
+                {isRevealed && isSel && !isAns && <XCircle size={20} color="#ff4b4b" style={{ flexShrink: 0 }} />}
               </button>
             );
           })}
         </div>
+      </div>
 
-        {/* Explanation */}
-        {isRevealed && (
-          <div className={`explanation-box ${isCorrect ? '' : 'wrong'}`}>
-            <div style={{ fontWeight: 800, marginBottom: 4 }}>
-              {isCorrect ? '✅ 정답입니다!' : `❌ 오답입니다 · 정답: ${q.answers.map((a) => CIRCLED[a - 1]).join(' ')}`}
-            </div>
-            <div>{q.explanation}</div>
-          </div>
-        )}
-
-        {/* Desktop inline Prev/Next */}
-        <div className="quiz-desktop-actions">
-          <button
-            className="btn btn-secondary"
-            disabled={idx === 0}
-            onClick={() => setIdx((i) => Math.max(0, i - 1))}
-          >
-            <ArrowLeft size={16} /> 이전
-          </button>
-          <button className="btn btn-secondary" onClick={() => setShowNav((v) => !v)}>
-            <Grid size={16} /> 문항표 ({answeredTotal}/{questions.length})
-          </button>
-          {idx < questions.length - 1 ? (
-            <button className="btn btn-primary" onClick={() => setIdx((i) => Math.min(questions.length - 1, i + 1))}>
-              다음 문제 <ArrowRight size={16} />
+      {/* Duolingo Fixed Bottom Action / Feedback Drawer */}
+      <div className={`duo-bottom-bar ${isRevealed ? (isCorrect ? 'correct' : 'wrong') : ''}`}>
+        <div className="duo-bottom-inner">
+          {isRevealed ? (
+            <>
+              <div className={`duo-feedback-title ${isCorrect ? 'correct' : 'wrong'}`}>
+                {isCorrect ? (
+                  <>
+                    <CheckCircle2 size={22} /> 정답이에요! {streak >= 3 ? `(${streak}연속 🔥)` : ''}
+                  </>
+                ) : (
+                  <>
+                    <XCircle size={22} /> 아쉬워요 · 정답 {q.answers.map((a) => CIRCLED[a - 1]).join(' ')}
+                  </>
+                )}
+              </div>
+              <div className="duo-feedback-text">{q.explanation}</div>
+              <button
+                className={`duo-btn ${isCorrect ? 'duo-btn-green' : 'duo-btn-red'}`}
+                onClick={handleContinue}
+              >
+                {idx < questions.length - 1 ? '계속하기' : '학습 결과 보기'}
+              </button>
+            </>
+          ) : isStudy ? (
+            <button
+              className="duo-btn duo-btn-green"
+              disabled={!canCheck}
+              onClick={handleCheckCurrent}
+            >
+              {canCheck
+                ? '정답 확인'
+                : q.multiSelect
+                  ? `보기 2개를 선택하세요 (${selected.length}/2)`
+                  : '보기를 선택하세요'}
             </button>
           ) : (
-            <button className="btn btn-success" onClick={submitted ? onExitSession : handleSubmitExam}>
-              {submitted ? '목록으로' : '전체 채점 완료'}
-            </button>
+            <div style={{ display: 'grid', gridTemplateColumns: idx > 0 ? '1fr 2fr' : '1fr', gap: 10 }}>
+              {idx > 0 && (
+                <button className="duo-btn duo-btn-outline" onClick={() => setIdx((i) => i - 1)}>
+                  이전
+                </button>
+              )}
+              {idx < questions.length - 1 ? (
+                <button className="duo-btn duo-btn-blue" onClick={() => setIdx((i) => i + 1)}>
+                  다음 문제 ({idx + 1}/{questions.length})
+                </button>
+              ) : (
+                <button className="duo-btn duo-btn-green" onClick={handleFinishSession}>
+                  시험 제출 및 채점하기
+                </button>
+              )}
+            </div>
           )}
         </div>
-
-        <div className="swipe-hint">← 좌우로 밀어서 문제 이동 가능 →</div>
       </div>
 
-      {/* Mobile Sticky One-Handed Bottom Quiz Action Bar */}
-      <div className="mobile-quiz-dock">
-        <button
-          className="btn btn-secondary"
-          disabled={idx === 0}
-          onClick={() => setIdx((i) => Math.max(0, i - 1))}
-        >
-          <ArrowLeft size={16} /> 이전
-        </button>
-        <button className="btn btn-secondary" onClick={() => setShowNav((v) => !v)}>
-          <Grid size={15} /> {answeredTotal}/{questions.length}
-        </button>
-        {idx < questions.length - 1 ? (
-          <button className="btn btn-primary" onClick={() => setIdx((i) => Math.min(questions.length - 1, i + 1))}>
-            다음 <ArrowRight size={16} />
-          </button>
-        ) : (
-          <button className="btn btn-success" onClick={submitted ? onExitSession : handleSubmitExam}>
-            {submitted ? '목록' : '채점 완료'}
-          </button>
-        )}
-      </div>
+      {/* Bottom Sheet Question Navigator */}
+      {showNav && (
+        <div className="sheet-backdrop" onClick={() => setShowNav(false)}>
+          <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="section-header">
+              <h3 className="section-title">
+                문항 이동 ({answeredTotal}/{questions.length})
+              </h3>
+              <button className="icon-btn" onClick={() => setShowNav(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="q-nav-grid" style={{ marginBottom: 16 }}>
+              {questions.map((item, i) => {
+                const sel = selections[i] ?? [];
+                const rev = (isStudy && checkedMap[i]) || submitted;
+                let cls = 'q-nav-dot';
+                if (i === idx) cls += ' current';
+                if (rev) cls += arraysEqualSorted(sel, item.answers) ? ' correct' : ' wrong';
+                else if (sel.length > 0) cls += ' answered';
+                return (
+                  <button
+                    key={i}
+                    className={cls}
+                    onClick={() => {
+                      setIdx(i);
+                      setShowNav(false);
+                    }}
+                  >
+                    {i + 1}
+                  </button>
+                );
+              })}
+            </div>
+            {!submitted && (
+              <button
+                className="duo-btn duo-btn-green"
+                onClick={() => {
+                  setShowNav(false);
+                  handleFinishSession();
+                }}
+              >
+                지금 바로 채점하기
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Zoomable Lightbox */}
       {lightboxImg && (
@@ -644,12 +706,12 @@ export const QuizTab: React.FC<Props> = ({
             <strong style={{ fontSize: 13.5 }}>{lightboxImg.caption}</strong>
             <div style={{ display: 'flex', gap: 6 }}>
               <button
-                className="btn btn-ghost btn-sm"
+                className="btn btn-glass btn-sm"
                 onClick={() => setLightboxZoom((z) => (z === 1 ? 2 : z === 2 ? 3 : 1))}
               >
                 {lightboxZoom === 3 ? <ZoomOut size={15} /> : <ZoomIn size={15} />} {lightboxZoom}x
               </button>
-              <button className="btn btn-ghost btn-sm" onClick={() => setLightboxImg(null)}>
+              <button className="btn btn-glass btn-sm" onClick={() => setLightboxImg(null)}>
                 <X size={16} /> 닫기
               </button>
             </div>

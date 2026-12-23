@@ -1,185 +1,243 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Bus, Clock, ExternalLink, Info, MapPin, Phone } from 'lucide-react';
+import {
+  AlertTriangle,
+  Bus,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  ExternalLink,
+  MapPin,
+  Phone,
+} from 'lucide-react';
 import { ACADEMY_INFO, SHUTTLE_5 } from '../data/schedule';
 
 export const ShuttleTab: React.FC = () => {
   const [selectedRound, setSelectedRound] = useState<number>(1);
+  const [showFullTable, setShowFullTable] = useState<boolean>(false);
+  const [showRules, setShowRules] = useState<boolean>(false);
+
   const activeSlot = SHUTTLE_5.slots.find((s) => s.round === selectedRound) ?? SHUTTLE_5.slots[0];
 
   return (
     <div>
-      {/* Highlight Shuttle 5 Card */}
-      <div className="card" style={{ borderColor: '#93c5fd', background: 'linear-gradient(180deg, #eff6ff 0%, #ffffff 35%)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+      {/* 1. Hero 3-Step Visual Shuttle Card (Zero Wall of Text) */}
+      <section className="card">
+        <div className="section-header" style={{ marginBottom: 10 }}>
           <div>
-            <span className="badge badge-study" style={{ marginBottom: 6 }}>
+            <span className="badge badge-blue" style={{ marginBottom: 6 }}>
               내 탑승 노선 · {SHUTTLE_5.busName}
             </span>
-            <h2 className="section-title" style={{ margin: '0 0 4px', fontSize: 20 }}>
-              <Bus size={20} color="#2563eb" /> {SHUTTLE_5.myStop}
+            <h2 className="section-title" style={{ fontSize: 20 }}>
+              <Bus size={20} color="#3182f6" /> {SHUTTLE_5.myStop}
             </h2>
-            <div style={{ fontSize: 13, color: '#475569' }}>{SHUTTLE_5.routeLabel}</div>
-            <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{SHUTTLE_5.operatingDays}</div>
-          </div>
-
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <a className="btn btn-primary" href={`tel:${SHUTTLE_5.driverPhone}`}>
-              <Phone size={16} /> 기사님 전화 ({SHUTTLE_5.driverPhone})
-            </a>
-            <a className="btn btn-secondary" href={`tel:${ACADEMY_INFO.phone}`}>
-              <Phone size={16} /> 학원 ({ACADEMY_INFO.phone})
-            </a>
+            <p className="section-sub">{SHUTTLE_5.operatingDays}</p>
           </div>
         </div>
 
-        <div className="alert-box alert-critical" style={{ marginTop: 14 }}>
-          <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-          <div>
-            <strong>{SHUTTLE_5.rule}</strong>
-            <div style={{ marginTop: 3 }}>
-              예약된 <strong>09:00 수업</strong> 기준: <strong>07:26까지 전화</strong> →{' '}
-              <strong>08:26 난곡사거리 허브약국앞 탑승</strong> → <strong>08:45 학원 도착</strong>
-            </div>
+        {/* Big Clear 3-Step Timeline */}
+        <div className="step-strip">
+          <div className="step-box" style={{ background: '#ffebeb', color: '#b91c1c' }}>
+            <div className="step-box-label">① 전화 마감</div>
+            <div className="step-box-time">{activeSlot.callBefore}</div>
+          </div>
+          <div className="step-box" style={{ background: '#e8f3ff', color: '#1b64da' }}>
+            <div className="step-box-label">② 난곡 탑승</div>
+            <div className="step-box-time">{activeSlot.nangokPickup}</div>
+          </div>
+          <div className="step-box" style={{ background: '#e7f9d7', color: '#2e7d00' }}>
+            <div className="step-box-label">③ 학원 도착</div>
+            <div className="step-box-time">{activeSlot.academyArrive}</div>
           </div>
         </div>
 
-        {/* Interactive call-time calculator */}
         <div
           style={{
-            marginTop: 14,
-            padding: 14,
+            marginTop: 12,
+            padding: '10px 12px',
             borderRadius: 12,
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
+            background: '#fff4e0',
+            color: '#92400e',
+            fontSize: 13,
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
           }}
         >
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Clock size={15} color="#2563eb" /> 선택 회차 전화/탑승 타임라인 ({activeSlot.round}회차)
-          </div>
-          <div className="grid-3">
-            <div style={{ background: '#fef2f2', padding: 10, borderRadius: 10, border: '1px solid #fecaca' }}>
-              <div style={{ fontSize: 11, color: '#991b1b' }}>① 기사님 전화 마감 (1시간 전)</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: '#dc2626' }}>{activeSlot.callBefore}</div>
-            </div>
-            <div style={{ background: '#eff6ff', padding: 10, borderRadius: 10, border: '1px solid #bfdbfe' }}>
-              <div style={{ fontSize: 11, color: '#1e40af' }}>② 난곡사거리 허브약국앞 탑승</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: '#2563eb' }}>{activeSlot.nangokPickup}</div>
-            </div>
-            <div style={{ background: '#ecfdf5', padding: 10, borderRadius: 10, border: '1px solid #a7f3d0' }}>
-              <div style={{ fontSize: 11, color: '#065f46' }}>③ 학원 도착 예정</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: '#059669' }}>{activeSlot.academyArrive}</div>
-            </div>
-          </div>
+          <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+          <span>운행 1시간 전 기사님께 꼭 전화 후 탑승하세요!</span>
         </div>
-      </div>
 
-      {/* Full Timetable */}
-      <div className="card" style={{ marginTop: 16 }}>
-        <h3 className="section-title">
-          <Clock size={18} color="#2563eb" /> 5호차 전체 시간표 (클릭하여 전화 시각 확인)
-        </h3>
-        <div style={{ overflowX: 'auto' }}>
-          <table className="data-table shuttle-table">
-            <thead>
-              <tr>
-                <th>회차</th>
-                <th>전화(1h전)</th>
-                <th>난곡 탑승</th>
-                <th>학원 출발</th>
-                <th>도착</th>
-              </tr>
-            </thead>
-            <tbody>
-              {SHUTTLE_5.slots.map((slot) => (
-                <tr
-                  key={slot.round}
-                  className={slot.round === selectedRound || slot.note ? 'highlight-row' : ''}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => setSelectedRound(slot.round)}
-                >
-                  <td>
-                    <div>{slot.round}회</div>
-                    {slot.note && (
-                      <div style={{ fontSize: 10.5, color: '#2563eb', fontWeight: 700, marginTop: 2 }}>
-                        {slot.note.replace(' 추천!', '')}
-                      </div>
-                    )}
-                  </td>
-                  <td style={{ color: '#dc2626', fontWeight: 700 }}>{slot.callBefore}</td>
-                  <td style={{ color: '#2563eb', fontWeight: 700 }}>{slot.nangokPickup}</td>
-                  <td>{slot.academyDepart}</td>
-                  <td>{slot.academyArrive}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 8, marginTop: 14 }}>
+          <a className="btn btn-primary" href={`tel:${SHUTTLE_5.driverPhone}`}>
+            <Phone size={16} /> 기사님 전화
+          </a>
+          <a className="btn btn-secondary" href={`tel:${ACADEMY_INFO.phone}`}>
+            <Phone size={15} /> 학원 전화
+          </a>
         </div>
-      </div>
+      </section>
 
-      {/* Gangseo Test Center Free Shuttle */}
-      <div className="card" style={{ marginTop: 16 }}>
-        <h3 className="section-title">
-          <MapPin size={18} color="#059669" /> 강서운전면허시험장 무료셔틀 & 학원 안내
-        </h3>
-        <div className="alert-box alert-info" style={{ marginBottom: 14 }}>
-          <Info size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+      {/* 2. Quick Recommended Trips + Collapsible Full Timetable */}
+      <section className="card">
+        <div className="section-header">
           <div>
-            <strong>{ACADEMY_INFO.examShuttle}</strong>
-            <div style={{ marginTop: 3 }}>
-              필기시험 당일 5호차 1회차(08:26 탑승 → 08:45 학원 도착)를 이용하면 <strong>09:00 강서시험장 무료셔틀</strong>에 맞춰 바로 출발할 수 있습니다! (학과수업일 12/28에 사무실에 미리 말씀해 두면 더욱 안전합니다.)
+            <h3 className="section-title">
+              <Clock size={18} color="#3182f6" /> 자주 타는 회차 빠른 선택
+            </h3>
+            <p className="section-sub">회차를 누르면 위 3단계 시각이 자동 계산됩니다</p>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
+          {[
+            { round: 1, title: '09:00 등원', sub: '08:26 탑승' },
+            { round: 4, title: '기능 후 퇴송', sub: '11:00 출발' },
+            { round: 5, title: '학과 후 퇴송', sub: '12:55 출발' },
+          ].map((preset) => (
+            <button
+              key={preset.round}
+              className="bento-tile clickable"
+              style={{
+                padding: '12px 10px',
+                background: selectedRound === preset.round ? '#e8f3ff' : '#f7f9fc',
+                borderColor: selectedRound === preset.round ? '#3182f6' : 'transparent',
+                boxShadow: 'none',
+                gap: 4,
+              }}
+              onClick={() => setSelectedRound(preset.round)}
+            >
+              <span style={{ fontSize: 12.5, fontWeight: 800, color: selectedRound === preset.round ? '#1b64da' : '#191f28' }}>
+                {preset.title}
+              </span>
+              <span style={{ fontSize: 12, color: '#4e5968', fontWeight: 600 }}>{preset.sub}</span>
+            </button>
+          ))}
+        </div>
+
+        <button
+          className="btn btn-secondary"
+          style={{ width: '100%' }}
+          onClick={() => setShowFullTable((v) => !v)}
+        >
+          {showFullTable ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          5호차 전체 시간표 (1~12회차) {showFullTable ? '접기' : '펼치기'}
+        </button>
+
+        {showFullTable && (
+          <div style={{ marginTop: 12, overflowX: 'auto' }}>
+            <table className="data-table shuttle-table">
+              <thead>
+                <tr>
+                  <th>회차</th>
+                  <th>전화(1h전)</th>
+                  <th>난곡 탑승</th>
+                  <th>학원 출발</th>
+                  <th>도착</th>
+                </tr>
+              </thead>
+              <tbody>
+                {SHUTTLE_5.slots.map((slot) => (
+                  <tr
+                    key={slot.round}
+                    className={slot.round === selectedRound ? 'highlight-row' : ''}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => setSelectedRound(slot.round)}
+                  >
+                    <td>
+                      <div>{slot.round}회</div>
+                      {slot.note && (
+                        <div style={{ fontSize: 10.5, color: '#3182f6', fontWeight: 700 }}>
+                          {slot.note.replace(' 추천!', '')}
+                        </div>
+                      )}
+                    </td>
+                    <td style={{ color: '#b91c1c', fontWeight: 700 }}>{slot.callBefore}</td>
+                    <td style={{ color: '#1b64da', fontWeight: 700 }}>{slot.nangokPickup}</td>
+                    <td>{slot.academyDepart}</td>
+                    <td>{slot.academyArrive}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* 3. Gangseo Test Center Free Shuttle & Academy Info */}
+      <section className="card">
+        <div className="section-header">
+          <div>
+            <h3 className="section-title">
+              <MapPin size={18} color="#2e7d00" /> 강서시험장 무료셔틀 · 학원 규정
+            </h3>
+            <p className="section-sub">월~금 오전 09:00 학원 출발 (1회차 탑승 시 바로 연계)</p>
+          </div>
+        </div>
+
+        <div className="check-list" style={{ marginBottom: 12 }}>
+          <div className="check-row" style={{ background: '#ffebeb', cursor: 'default' }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 14, fontWeight: 800, color: '#b91c1c' }}>입·퇴실 카드 체크 필수</div>
+              <div style={{ fontSize: 13, color: '#7f1d1d', marginTop: 2 }}>
+                누락 시 교육 불인정 → 보충비 시간당 69,300원
+              </div>
+            </div>
+          </div>
+          <div className="check-row" style={{ background: '#f7f9fc', cursor: 'default' }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 14, fontWeight: 800 }}>예약 취소는 48시간 전 전화만 가능</div>
+              <div style={{ fontSize: 13, color: '#4e5968', marginTop: 2 }}>
+                영업일 기준 · 전화 예약 불가(방문 예약만 가능)
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="grid-2" style={{ marginBottom: 14 }}>
-          <div style={{ padding: 14, borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-            <div style={{ fontWeight: 700, marginBottom: 6 }}>{ACADEMY_INFO.name}</div>
-            <div style={{ fontSize: 13, color: '#475569' }}>전화: {ACADEMY_INFO.phone}</div>
-            <div style={{ fontSize: 13, color: '#475569' }}>{ACADEMY_INFO.hoursWeekday}</div>
-            <div style={{ fontSize: 13, color: '#475569' }}>{ACADEMY_INFO.hoursWeekend}</div>
+        <button
+          className="btn btn-secondary"
+          style={{ width: '100%' }}
+          onClick={() => setShowRules((v) => !v)}
+        >
+          {showRules ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          단계별 시험 비용 & 학원 상세정보 {showRules ? '접기' : '보기'}
+        </button>
+
+        {showRules && (
+          <div style={{ marginTop: 14 }}>
+            <table className="data-table" style={{ marginBottom: 14 }}>
+              <thead>
+                <tr>
+                  <th>단계</th>
+                  <th>내역</th>
+                  <th>합계</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ACADEMY_INFO.fees.map((f, i) => (
+                  <tr key={i}>
+                    <td><strong>{f.step}</strong></td>
+                    <td style={{ fontSize: 12.5, color: '#4e5968' }}>{f.detail}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}><strong>{f.total}</strong></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <div style={{ fontSize: 13, color: '#4e5968', marginBottom: 10 }}>
+              {ACADEMY_INFO.name} · {ACADEMY_INFO.hoursWeekday} / {ACADEMY_INFO.hoursWeekend}
+            </div>
             <a
               href={ACADEMY_INFO.website}
               target="_blank"
               rel="noreferrer"
               className="btn btn-secondary btn-sm"
-              style={{ marginTop: 10 }}
             >
-              홈페이지 (www.sgcar.co.kr) <ExternalLink size={13} />
+              홈페이지 열기 <ExternalLink size={13} />
             </a>
           </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {ACADEMY_INFO.rules.map((r, i) => (
-              <div key={i} className={`alert-box alert-${r.severity}`} style={{ padding: '10px 12px' }}>
-                <div>
-                  <strong>{r.title}</strong>
-                  <div style={{ fontSize: 12, marginTop: 2 }}>{r.detail}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <h4 style={{ margin: '12px 0 8px', fontSize: 14.5 }}>단계별 시험 비용 요약</h4>
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>단계</th>
-              <th>세부 내역</th>
-              <th>합계</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ACADEMY_INFO.fees.map((f, i) => (
-              <tr key={i}>
-                <td><strong>{f.step}</strong></td>
-                <td>{f.detail}</td>
-                <td><strong>{f.total}</strong></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+        )}
+      </section>
     </div>
   );
 };

@@ -96,7 +96,7 @@ export function App() {
       setActiveSession({
         testId: found.id,
         mode,
-        title: `${found.title} (${mode === 'exam' ? '실전 40분' : '학습 모드'})`,
+        title: found.title,
         questions: found.questions.map((q) => ({ ...q, sourceTestId: found.id })),
       });
     }
@@ -168,55 +168,56 @@ export function App() {
     }));
   };
 
+  const isFocusQuiz = tab === 'quiz' && Boolean(activeSession);
+
   const navItems: Array<{ key: TabKey; label: string; icon: React.ReactNode }> = [
-    { key: 'dashboard', label: '일정·플랜', icon: <Calendar size={18} /> },
-    { key: 'quiz', label: '모의고사', icon: <BookOpen size={18} /> },
-    { key: 'shuttle', label: '셔틀·학원', icon: <Bus size={18} /> },
-    { key: 'reference', label: '표지·기능', icon: <ShieldAlert size={18} /> },
+    { key: 'dashboard', label: '홈', icon: <Calendar size={19} /> },
+    { key: 'quiz', label: '학습', icon: <BookOpen size={19} /> },
+    { key: 'shuttle', label: '셔틀', icon: <Bus size={19} /> },
+    { key: 'reference', label: '표지·기능', icon: <ShieldAlert size={19} /> },
   ];
 
   return (
-    <div className="app-shell">
-      <header className="top-header">
-        <div className="top-header-inner">
-          <div className="brand" onClick={() => setTab('dashboard')} style={{ cursor: 'pointer' }}>
-            <div className="brand-icon">
-              <Car size={20} color="#fff" />
-            </div>
-            <div>
-              <div className="brand-title">운전면허 합격 플래너</div>
-              <div className="brand-sub">
-                서울광명 · 2종 자동 · 160문항
-                {isOffline ? ' · 오프라인 모드' : offlineReady ? ' · 오프라인 준비됨' : ''}
+    <div className={`app-shell ${isFocusQuiz ? 'focus-mode' : ''}`}>
+      {!isFocusQuiz && (
+        <header className="top-header">
+          <div className="top-header-inner">
+            <div className="brand" onClick={() => setTab('dashboard')}>
+              <div className="brand-icon">
+                <Car size={20} color="#fff" />
+              </div>
+              <div>
+                <div className="brand-title">면허합격</div>
+                <div className="brand-sub">
+                  서울광명 · 2종 자동
+                  {isOffline ? ' · 오프라인' : offlineReady ? ' · 오프라인 준비됨' : ''}
+                </div>
               </div>
             </div>
+
+            {isOffline && (
+              <span className="badge badge-gold">
+                <WifiOff size={12} /> 오프라인
+              </span>
+            )}
+
+            <nav className="desktop-nav">
+              {navItems.map((item) => (
+                <button
+                  key={item.key}
+                  className={`nav-btn ${tab === item.key ? 'active' : ''}`}
+                  onClick={() => setTab(item.key)}
+                >
+                  {item.icon}
+                  {item.label}
+                </button>
+              ))}
+            </nav>
           </div>
+        </header>
+      )}
 
-          {isOffline && (
-            <span
-              className="badge"
-              style={{ background: 'rgba(251, 191, 36, 0.2)', color: '#fde68a', whiteSpace: 'nowrap' }}
-            >
-              <WifiOff size={12} /> 오프라인
-            </span>
-          )}
-
-          <nav className="desktop-nav">
-            {navItems.map((item) => (
-              <button
-                key={item.key}
-                className={`nav-btn ${tab === item.key ? 'active' : ''}`}
-                onClick={() => setTab(item.key)}
-              >
-                {item.icon}
-                {item.label}
-              </button>
-            ))}
-          </nav>
-        </div>
-      </header>
-
-      <main className="main-content">
+      <main className={`main-content ${isFocusQuiz ? 'focus-content' : ''}`}>
         {tab === 'dashboard' && (
           <DashboardTab
             tests={MOCK_TESTS}
@@ -261,18 +262,20 @@ export function App() {
         {tab === 'reference' && <ReferenceTab />}
       </main>
 
-      <nav className="mobile-nav">
-        {navItems.map((item) => (
-          <button
-            key={item.key}
-            className={`mobile-nav-btn ${tab === item.key ? 'active' : ''}`}
-            onClick={() => setTab(item.key)}
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </button>
-        ))}
-      </nav>
+      {!isFocusQuiz && (
+        <nav className="mobile-nav">
+          {navItems.map((item) => (
+            <button
+              key={item.key}
+              className={`mobile-nav-btn ${tab === item.key ? 'active' : ''}`}
+              onClick={() => setTab(item.key)}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }
