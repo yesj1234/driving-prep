@@ -136,17 +136,34 @@ export const DashboardTab: React.FC<Props> = ({
             <span>학습 진행</span>
             <ChevronRight size={15} />
           </div>
-          <div>
-            <div className="bento-value">
-              {answeredCount}
-              <span style={{ fontSize: 14, fontWeight: 700, color: '#8b95a1' }}>/{totalQuestions}</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <div>
+              <div className="bento-value">
+                {answeredCount}
+                <span style={{ fontSize: 13.5, fontWeight: 700, color: '#8b95a1' }}>/{totalQuestions}</span>
+              </div>
+              <div className="bento-meta" style={{ marginTop: 4 }}>
+                정답률 {accuracy}%
+              </div>
             </div>
-            <div className="progress-track" style={{ height: 6, marginTop: 8 }}>
-              <div className="progress-fill" style={{ width: `${progressPct}%`, background: '#58cc02' }} />
-            </div>
-            <div className="bento-meta" style={{ marginTop: 5 }}>
-              정답률 {accuracy}% (합격 60↑)
-            </div>
+            <svg width="46" height="46" viewBox="0 0 46 46" style={{ flexShrink: 0 }}>
+              <circle cx="23" cy="23" r="18" fill="none" stroke="#e9edf3" strokeWidth="5" />
+              <circle
+                cx="23"
+                cy="23"
+                r="18"
+                fill="none"
+                stroke="#58cc02"
+                strokeWidth="5"
+                strokeLinecap="round"
+                strokeDasharray={`${2 * Math.PI * 18}`}
+                strokeDashoffset={`${2 * Math.PI * 18 * (1 - progressPct / 100)}`}
+                transform="rotate(-90 23 23)"
+              />
+              <text x="23" y="26.5" textAnchor="middle" fontSize="11" fontWeight="800" fill="#191f28">
+                {progressPct}%
+              </text>
+            </svg>
           </div>
         </button>
 
@@ -312,7 +329,8 @@ export const DashboardTab: React.FC<Props> = ({
       {/* Bottom Sheet: Prep Checklist */}
       {showPrepSheet && (
         <div className="sheet-backdrop" onClick={() => setShowPrepSheet(false)}>
-          <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
+          <div className="sheet-panel anim-slide-up" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-handle" />
             <div className="section-header">
               <div>
                 <h3 className="section-title">필기시험 · 등원 필수 준비물</h3>
@@ -349,7 +367,8 @@ export const DashboardTab: React.FC<Props> = ({
       {/* Bottom Sheet: Target Exam Date Picker */}
       {showDateSheet && (
         <div className="sheet-backdrop" onClick={() => setShowDateSheet(false)}>
-          <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
+          <div className="sheet-panel anim-slide-up" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-handle" />
             <div className="section-header">
               <div>
                 <h3 className="section-title">필기시험 목표일 변경</h3>

@@ -11,12 +11,16 @@ import {
   Shuffle,
   Star,
   Trophy,
+  Volume2,
+  VolumeX,
   X,
   XCircle,
+  Zap,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { MockTest, Question, UserProgress } from '../types';
+import { playCorrectSound, playWrongSound } from '../utils/sound';
 
 interface Props {
   tests: MockTest[];
@@ -80,6 +84,7 @@ export const QuizTab: React.FC<Props> = ({
   const [showCompleteScreen, setShowCompleteScreen] = useState(false);
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
+  const [soundOn, setSoundOn] = useState(true);
   const [secondsLeft, setSecondsLeft] = useState(40 * 60);
   const [lightboxImg, setLightboxImg] = useState<{ src: string; caption: string } | null>(null);
   const [lightboxZoom, setLightboxZoom] = useState<1 | 2 | 3>(1);
@@ -87,7 +92,15 @@ export const QuizTab: React.FC<Props> = ({
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    setIdx(0);
+    // Auto-resume from first unanswered question in study mode for regular tests
+    let startIdx = 0;
+    if (activeSession && activeSession.mode === 'study' && activeSession.testId.startsWith('test')) {
+      const firstUnanswered = activeSession.questions.findIndex(
+        (q) => !progress.answeredMap[`${q.sourceTestId}:${q.num}`]
+      );
+      if (firstUnanswered > 0) startIdx = firstUnanswered;
+    }
+    setIdx(startIdx);
     setSelections({});
     setCheckedMap({});
     setSubmitted(false);
@@ -154,6 +167,14 @@ export const QuizTab: React.FC<Props> = ({
       onStartSession('random-40', 'exam', shuffled, '랜덤 실전 40문항');
     };
 
+    const startQuick10 = () => {
+      const pool = Array.from(allQuestionsMap.values());
+      const unanswered = pool.filter((q) => !progress.answeredMap[`${q.sourceTestId}:${q.num}`]);
+      const source = unanswered.length >= 10 ? unanswered : pool;
+      const picked = [...source].sort(() => Math.random() - 0.5).slice(0, 10);
+      onStartSession('quick-10', 'study', picked, '스피드 10문항 학습');
+    };
+
     // Determine next recommended incomplete unit
     const nextUnitIdx = tests.findIndex((t) => {
       const solved = t.questions.filter((q) => progress.answeredMap[`${t.id}:${q.num}`]).length;
@@ -178,6 +199,15 @@ export const QuizTab: React.FC<Props> = ({
             오답 {wrongQuestions.length}
           </div>
         </div>
+
+        {/* Bite-sized Duolingo 10-question Sprint CTA */}
+        <button
+          className="duo-btn duo-btn-green"
+          style={{ marginBottom: 12, padding: '13px 16px', fontSize: 15 }}
+          onClick={startQuick10}
+        >
+          <Zap size={18} fill="#fff" /> 3분 스피드 10문항 (안 푼 문제 우선)
+        </button>
 
         {/* 3 Clean Quick Mode Pills */}
         <div className="quick-mode-row">
@@ -398,6 +428,7 @@ export const QuizTab: React.FC<Props> = ({
     setCheckedMap((prev) => ({ ...prev, [idx]: true }));
     onRecordAnswer(qKey, selected, ok);
     if (ok) {
+      if (soundOn) playCorrectSound();
       setStreak((s) => {
         const ns = s + 1;
         setBestStreak((b) => Math.max(b, ns));
@@ -407,6 +438,7 @@ export const QuizTab: React.FC<Props> = ({
         onRemoveWrong(qKey);
       }
     } else {
+      if (soundOn) playWrongSound();
       setStreak(0);
     }
   };
@@ -492,13 +524,28 @@ export const QuizTab: React.FC<Props> = ({
           </span>
         )}
 
+        {isStudy && (
+          <button
+            className="icon-btn"
+            onClick={() => setSoundOn((s) => !s)}
+            aria-label={soundOn ? '효과음 끄기' : '효과음 켜기'}
+          >
+            {soundOn ? <Volume2 size={17} /> : <VolumeX size={17} color="#94a3b8" />}
+          </button>
+        )}
+
         <button className="icon-btn" onClick={() => setShowNav(true)} aria-label="문항표">
           <Grid size={18} />
         </button>
       </div>
 
       {/* Main Focused Question Stage */}
-      <div className="duo-stage" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+      <div
+        key={`${activeSession.testId}-${idx}`}
+        className="duo-stage anim-fade-in"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <span className="badge badge-blue">문제 {q.num}</span>
@@ -594,7 +641,7 @@ export const QuizTab: React.FC<Props> = ({
       </div>
 
       {/* Duolingo Fixed Bottom Action / Feedback Drawer */}
-      <div className={`duo-bottom-bar ${isRevealed ? (isCorrect ? 'correct' : 'wrong') : ''}`}>
+      <div className={`duo-bottom-bar ${isRevealed ? (isCorrect ? 'correct anim-slide-up' : 'wrong anim-slide-up') : ''}`}>
         <div className="duo-bottom-inner">
           {isRevealed ? (
             <>
@@ -653,7 +700,8 @@ export const QuizTab: React.FC<Props> = ({
       {/* Bottom Sheet Question Navigator */}
       {showNav && (
         <div className="sheet-backdrop" onClick={() => setShowNav(false)}>
-          <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
+          <div className="sheet-panel anim-slide-up" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-handle" />
             <div className="section-header">
               <h3 className="section-title">
                 문항 이동 ({answeredTotal}/{questions.length})
