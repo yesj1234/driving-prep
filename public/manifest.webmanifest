@@ -1,0 +1,19 @@
+{
+  "name": "운전면허 2종자동 합격 플래너",
+  "short_name": "면허합격",
+  "description": "서울광명 2종자동 일정 · 5호차 셔틀 · 필기 모의고사 160문항 · 표지판/기능 가이드",
+  "start_url": "/driving-prep/",
+  "scope": "/driving-prep/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f6fa",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/driving-prep/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

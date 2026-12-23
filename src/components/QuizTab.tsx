@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -6,12 +6,14 @@ import {
   CheckCircle2,
   Clock,
   FileImage,
+  Grid,
   RotateCcw,
   Shuffle,
   Trophy,
   X,
   XCircle,
   ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { MockTest, Question, UserProgress } from '../types';
 
@@ -75,7 +77,9 @@ export const QuizTab: React.FC<Props> = ({
   const [submitted, setSubmitted] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(40 * 60);
   const [lightboxImg, setLightboxImg] = useState<{ src: string; caption: string } | null>(null);
+  const [lightboxZoom, setLightboxZoom] = useState<1 | 2 | 3>(1);
   const [showNav, setShowNav] = useState(false);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     setIdx(0);
@@ -85,6 +89,12 @@ export const QuizTab: React.FC<Props> = ({
     setSecondsLeft(40 * 60);
     setShowNav(false);
   }, [activeSession?.testId, activeSession?.mode, activeSession?.title]);
+
+  useEffect(() => {
+    if (activeSession) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [idx, activeSession]);
 
   useEffect(() => {
     if (!activeSession || activeSession.mode !== 'exam' || submitted) return;
@@ -110,6 +120,11 @@ export const QuizTab: React.FC<Props> = ({
     return map;
   }, [tests]);
 
+  const openLightbox = (src: string, caption: string) => {
+    setLightboxZoom(1);
+    setLightboxImg({ src, caption });
+  };
+
   // Hub view when no session active
   if (!activeSession) {
     const wrongQuestions = progress.wrongKeys
@@ -134,7 +149,7 @@ export const QuizTab: React.FC<Props> = ({
           </h2>
           <p style={{ margin: '0 0 14px', fontSize: 13.5, color: '#475569' }}>
             2종 보통 필기시험은 <strong>40문항 · 40분 · 60점 이상 합격</strong>(1종 70점 이상)입니다.
-            <strong> 학습 모드</strong>에서는 선택 즉시 정답과 해설이 나오며, <strong>실전 모드</strong>는 40분 타이머로 채점됩니다.
+            모바일에서는 <strong>좌·우 스와이프</strong>로 문제를 바로 넘길 수 있습니다.
           </p>
 
           <div className="grid-3">
@@ -241,7 +256,7 @@ export const QuizTab: React.FC<Props> = ({
                     <th>회차</th>
                     <th>모드</th>
                     <th>정답</th>
-                    <th>환산 점수</th>
+                    <th>점수</th>
                     <th>2종 판정</th>
                   </tr>
                 </thead>
@@ -253,11 +268,11 @@ export const QuizTab: React.FC<Props> = ({
                       <tr key={i}>
                         <td><strong>{a.testId}</strong></td>
                         <td>{a.mode === 'exam' ? '실전' : '학습'}</td>
-                        <td>{a.correctCount} / {a.totalCount}</td>
+                        <td>{a.correctCount}/{a.totalCount}</td>
                         <td><strong>{a.score}점</strong></td>
                         <td>
                           <span className={`badge ${a.passed2 ? 'badge-func' : 'badge-exam'}`}>
-                            {a.passed2 ? '합격 (60↑)' : '불합격'}
+                            {a.passed2 ? '합격' : '불합격'}
                           </span>
                         </td>
                       </tr>
@@ -333,11 +348,30 @@ export const QuizTab: React.FC<Props> = ({
     onFinishAttempt(activeSession.testId, activeSession.mode, correctCnt, questions.length, score);
   };
 
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStartRef.current || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
+    const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
+    touchStartRef.current = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.45) {
+      if (dx < 0 && idx < questions.length - 1) {
+        setIdx((i) => Math.min(questions.length - 1, i + 1));
+      } else if (dx > 0 && idx > 0) {
+        setIdx((i) => Math.max(0, i - 1));
+      }
+    }
+  };
+
   const minutes = Math.floor(secondsLeft / 60);
   const seconds = secondsLeft % 60;
   const answeredTotal = Object.keys(selections).filter((k) => (selections[Number(k)]?.length ?? 0) > 0).length;
+  const pct = Math.round(((idx + 1) / questions.length) * 100);
 
-  // Score summary banner when submitted
   let examResultBanner = null;
   if (submitted) {
     let earned = 0;
@@ -356,18 +390,18 @@ export const QuizTab: React.FC<Props> = ({
     examResultBanner = (
       <div
         className={`alert-box ${pass2 ? 'alert-info' : 'alert-critical'}`}
-        style={{ marginBottom: 16, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}
+        style={{ marginBottom: 14, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}
       >
         <div>
-          <strong style={{ fontSize: 16 }}>
-            {pass2 ? '🎉 2종 보통 합격 기준 달성!' : '💪 조금만 더 복습하면 합격!'} — {score}점 ({correctCnt}/{questions.length}문항 정답)
+          <strong style={{ fontSize: 15.5 }}>
+            {pass2 ? '🎉 2종 보통 합격 기준 달성!' : '💪 조금만 더 복습하면 합격!'} — {score}점 ({correctCnt}/{questions.length})
           </strong>
           <div style={{ fontSize: 12.5, marginTop: 2 }}>
-            틀린 문항은 오답노트에 자동 저장되었습니다. 아래 문항 번호를 눌러 해설을 바로 확인하세요.
+            틀린 문항은 오답노트에 자동 저장되었습니다.
           </div>
         </div>
         <button className="btn btn-primary btn-sm" onClick={onExitSession}>
-          목록으로 돌아가기
+          목록으로
         </button>
       </div>
     );
@@ -378,45 +412,47 @@ export const QuizTab: React.FC<Props> = ({
   const pageImgUrl = q.imagePage ? `${baseUrl}images/pages/${q.imagePage}.jpg` : null;
 
   return (
-    <div>
-      {/* Top Bar */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 10,
-          flexWrap: 'wrap',
-          marginBottom: 14,
-        }}
-      >
-        <button className="btn btn-secondary btn-sm" onClick={onExitSession}>
-          <ArrowLeft size={15} /> 목록
-        </button>
-        <div style={{ fontWeight: 700, fontSize: 14 }}>
-          {activeSession.title} · <span style={{ color: '#2563eb' }}>{idx + 1}</span> / {questions.length}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {activeSession.mode === 'exam' && !submitted && (
-            <span className="badge badge-warn" style={{ fontSize: 13, padding: '5px 10px' }}>
-              <Clock size={13} /> {String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
-            </span>
-          )}
-          <button className="btn btn-secondary btn-sm" onClick={() => setShowNav((v) => !v)}>
-            문항표 ({answeredTotal}/{questions.length})
+    <div className="quiz-runner-wrap">
+      {/* Compact Sticky Quiz Top Bar */}
+      <div className="quiz-topbar">
+        <div className="quiz-topbar-row">
+          <button className="btn btn-secondary btn-sm" onClick={onExitSession}>
+            <ArrowLeft size={15} /> 목록
           </button>
-          {!submitted && (
-            <button className="btn btn-primary btn-sm" onClick={handleSubmitExam}>
-              채점하기
-            </button>
-          )}
+          <div className="quiz-topbar-title">
+            <span className="quiz-title-text">{activeSession.title}</span>
+            <strong style={{ color: '#2563eb', whiteSpace: 'nowrap' }}>
+              {idx + 1}/{questions.length}
+            </strong>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {activeSession.mode === 'exam' && !submitted && (
+              <span className="badge badge-warn" style={{ fontSize: 12, padding: '4px 8px' }}>
+                <Clock size={12} /> {String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
+              </span>
+            )}
+            {!submitted && (
+              <button className="btn btn-primary btn-sm" onClick={handleSubmitExam}>
+                채점
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="progress-track" style={{ height: 5, marginTop: 8 }}>
+          <div className="progress-fill" style={{ width: `${pct}%` }} />
         </div>
       </div>
 
       {examResultBanner}
 
       {showNav && (
-        <div className="card" style={{ marginBottom: 14, padding: 14 }}>
+        <div className="card" style={{ marginBottom: 14, padding: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <strong style={{ fontSize: 13 }}>문항 이동 ({answeredTotal}/{questions.length} 응답)</strong>
+            <button className="btn btn-secondary btn-sm" onClick={() => setShowNav(false)}>
+              닫기
+            </button>
+          </div>
           <div className="q-nav-grid">
             {questions.map((item, i) => {
               const sel = selections[i] ?? [];
@@ -429,7 +465,14 @@ export const QuizTab: React.FC<Props> = ({
                 cls += ' answered';
               }
               return (
-                <button key={i} className={cls} onClick={() => setIdx(i)}>
+                <button
+                  key={i}
+                  className={cls}
+                  onClick={() => {
+                    setIdx(i);
+                    setShowNav(false);
+                  }}
+                >
                   {i + 1}
                 </button>
               );
@@ -438,17 +481,21 @@ export const QuizTab: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Question Card */}
-      <div className="quiz-question-box">
+      {/* Question Card with Left/Right Swipe Support */}
+      <div
+        className="quiz-question-box"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             <span className="badge badge-study">
-              문제 {q.num} {q.bankNo ? `(공개 ${q.bankNo}번)` : ''}
+              문제 {q.num} {q.bankNo ? `(공개 ${q.bankNo})` : ''}
             </span>
-            {q.multiSelect && <span className="badge badge-exam">정답 2개 선택</span>}
+            {q.multiSelect && <span className="badge badge-exam">정답 2개</span>}
             {q.type === 'sign' && <span className="badge badge-warn">안전표지</span>}
-            {(q.type === 'photo' || q.type === 'illustration') && <span className="badge badge-class">사진·상황형</span>}
-            {q.type === 'video_ref' && <span className="badge badge-warn">동영상 참고문항</span>}
+            {(q.type === 'photo' || q.type === 'illustration') && <span className="badge badge-class">사진·상황</span>}
+            {q.type === 'video_ref' && <span className="badge badge-warn">동영상형</span>}
           </div>
           <button
             className="btn btn-secondary btn-sm"
@@ -477,24 +524,24 @@ export const QuizTab: React.FC<Props> = ({
                 src={cropImgUrl}
                 alt={`문제 ${q.num} 그림`}
                 className="quiz-img"
-                onClick={() => setLightboxImg({ src: cropImgUrl, caption: `문제 ${q.num} 확대 이미지` })}
+                onClick={() => openLightbox(cropImgUrl, `문제 ${q.num} 확대 이미지`)}
               />
             )}
             <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 8 }}>
               {cropImgUrl && (
                 <button
                   className="btn btn-secondary btn-sm"
-                  onClick={() => setLightboxImg({ src: cropImgUrl, caption: `문제 ${q.num} 그림 확대` })}
+                  onClick={() => openLightbox(cropImgUrl, `문제 ${q.num} 그림 확대`)}
                 >
-                  <ZoomIn size={13} /> 그림 크게 보기
+                  <ZoomIn size={13} /> 그림 확대
                 </button>
               )}
               {pageImgUrl && (
                 <button
                   className="btn btn-secondary btn-sm"
-                  onClick={() => setLightboxImg({ src: pageImgUrl, caption: `문제지 원본 (${q.imagePage})` })}
+                  onClick={() => openLightbox(pageImgUrl, `문제지 원본 (${q.imagePage})`)}
                 >
-                  <FileImage size={13} /> 원본 페이지 보기
+                  <FileImage size={13} /> 원본 페이지
                 </button>
               )}
             </div>
@@ -541,14 +588,17 @@ export const QuizTab: React.FC<Props> = ({
           </div>
         )}
 
-        {/* Prev / Next */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 18, gap: 10 }}>
+        {/* Desktop inline Prev/Next */}
+        <div className="quiz-desktop-actions">
           <button
             className="btn btn-secondary"
             disabled={idx === 0}
             onClick={() => setIdx((i) => Math.max(0, i - 1))}
           >
             <ArrowLeft size={16} /> 이전
+          </button>
+          <button className="btn btn-secondary" onClick={() => setShowNav((v) => !v)}>
+            <Grid size={16} /> 문항표 ({answeredTotal}/{questions.length})
           </button>
           {idx < questions.length - 1 ? (
             <button className="btn btn-primary" onClick={() => setIdx((i) => Math.min(questions.length - 1, i + 1))}>
@@ -560,18 +610,59 @@ export const QuizTab: React.FC<Props> = ({
             </button>
           )}
         </div>
+
+        <div className="swipe-hint">← 좌우로 밀어서 문제 이동 가능 →</div>
       </div>
 
-      {/* Lightbox */}
+      {/* Mobile Sticky One-Handed Bottom Quiz Action Bar */}
+      <div className="mobile-quiz-dock">
+        <button
+          className="btn btn-secondary"
+          disabled={idx === 0}
+          onClick={() => setIdx((i) => Math.max(0, i - 1))}
+        >
+          <ArrowLeft size={16} /> 이전
+        </button>
+        <button className="btn btn-secondary" onClick={() => setShowNav((v) => !v)}>
+          <Grid size={15} /> {answeredTotal}/{questions.length}
+        </button>
+        {idx < questions.length - 1 ? (
+          <button className="btn btn-primary" onClick={() => setIdx((i) => Math.min(questions.length - 1, i + 1))}>
+            다음 <ArrowRight size={16} />
+          </button>
+        ) : (
+          <button className="btn btn-success" onClick={submitted ? onExitSession : handleSubmitExam}>
+            {submitted ? '목록' : '채점 완료'}
+          </button>
+        )}
+      </div>
+
+      {/* Zoomable Lightbox */}
       {lightboxImg && (
         <div className="lightbox" onClick={() => setLightboxImg(null)}>
-          <div style={{ width: '100%', maxWidth: 960, display: 'flex', justifyContent: 'space-between', color: '#fff', marginBottom: 10 }}>
-            <strong>{lightboxImg.caption}</strong>
-            <button className="btn btn-ghost btn-sm" onClick={() => setLightboxImg(null)}>
-              <X size={16} /> 닫기
-            </button>
+          <div className="lightbox-header" onClick={(e) => e.stopPropagation()}>
+            <strong style={{ fontSize: 13.5 }}>{lightboxImg.caption}</strong>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                className="btn btn-ghost btn-sm"
+                onClick={() => setLightboxZoom((z) => (z === 1 ? 2 : z === 2 ? 3 : 1))}
+              >
+                {lightboxZoom === 3 ? <ZoomOut size={15} /> : <ZoomIn size={15} />} {lightboxZoom}x
+              </button>
+              <button className="btn btn-ghost btn-sm" onClick={() => setLightboxImg(null)}>
+                <X size={16} /> 닫기
+              </button>
+            </div>
           </div>
-          <img src={lightboxImg.src} alt={lightboxImg.caption} onClick={(e) => e.stopPropagation()} />
+          <div className="lightbox-scroll" onClick={(e) => e.stopPropagation()}>
+            <img
+              src={lightboxImg.src}
+              alt={lightboxImg.caption}
+              className="lightbox-zoom-img"
+              style={{ width: `${lightboxZoom * 100}%` }}
+              onClick={() => setLightboxZoom((z) => (z === 1 ? 2 : z === 2 ? 3 : 1))}
+            />
+          </div>
         </div>
       )}
     </div>

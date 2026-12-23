@@ -79,15 +79,14 @@ export const ShuttleTab: React.FC = () => {
           <Clock size={18} color="#2563eb" /> 5호차 전체 시간표 (클릭하여 전화 시각 확인)
         </h3>
         <div style={{ overflowX: 'auto' }}>
-          <table className="data-table">
+          <table className="data-table shuttle-table">
             <thead>
               <tr>
                 <th>회차</th>
-                <th>전화 마감 (1h 전)</th>
-                <th>난곡사거리 탑승</th>
-                <th>학원 출발(퇴송)</th>
-                <th>학원 도착</th>
-                <th>비고</th>
+                <th>전화(1h전)</th>
+                <th>난곡 탑승</th>
+                <th>학원 출발</th>
+                <th>도착</th>
               </tr>
             </thead>
             <tbody>
@@ -98,12 +97,18 @@ export const ShuttleTab: React.FC = () => {
                   style={{ cursor: 'pointer' }}
                   onClick={() => setSelectedRound(slot.round)}
                 >
-                  <td>{slot.round}회</td>
+                  <td>
+                    <div>{slot.round}회</div>
+                    {slot.note && (
+                      <div style={{ fontSize: 10.5, color: '#2563eb', fontWeight: 700, marginTop: 2 }}>
+                        {slot.note.replace(' 추천!', '')}
+                      </div>
+                    )}
+                  </td>
                   <td style={{ color: '#dc2626', fontWeight: 700 }}>{slot.callBefore}</td>
                   <td style={{ color: '#2563eb', fontWeight: 700 }}>{slot.nangokPickup}</td>
                   <td>{slot.academyDepart}</td>
                   <td>{slot.academyArrive}</td>
-                  <td>{slot.note ? <span className="badge badge-study">{slot.note}</span> : '-'}</td>
                 </tr>
               ))}
             </tbody>
