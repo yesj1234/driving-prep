@@ -6,13 +6,18 @@
   "scope": "/driving-prep/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f4f6fa",
+  "background_color": "#0f172a",
   "theme_color": "#0f172a",
   "icons": [
     {
-      "src": "/driving-prep/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/driving-prep/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/driving-prep/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]
