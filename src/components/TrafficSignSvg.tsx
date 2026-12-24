@@ -330,12 +330,12 @@ export const TrafficSignSvg: React.FC<Props> = ({ id, size = 76 }) => {
       // ==================== MANDATORY ====================
       case 'priority-road':
         return (
-          <>
-            <polygon points="50,6 94,50 50,94 6,50" fill="#FFFFFF" stroke={DARK} strokeWidth="3.5" />
-            <polygon points="50,16 84,50 50,84 16,50" fill="#92400E" />
-            <text x="50" y="47" textAnchor="middle" fontSize="18" fontWeight="900" fill="#FFFFFF">우</text>
-            <text x="50" y="69" textAnchor="middle" fontSize="18" fontWeight="900" fill="#FFFFFF">선</text>
-          </>
+          <WarnTri>
+            <path d="M50 32 L58 42 L58 80 L42 80 L42 42 Z" fill={DARK} />
+            <rect x="33" y="54" width="34" height="11" rx="1.5" fill={DARK} />
+            <text x="50" y="53" textAnchor="middle" fontSize="12.5" fontWeight="900" fill="#FFFFFF">우</text>
+            <text x="50" y="76" textAnchor="middle" fontSize="12.5" fontWeight="900" fill="#FFFFFF">선</text>
+          </WarnTri>
         );
       case 'one-way':
         return (

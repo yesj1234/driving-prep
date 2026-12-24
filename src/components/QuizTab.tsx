@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { MockTest, Question, UserProgress } from '../types';
 import { playCorrectSound, playWrongSound } from '../utils/sound';
+import { QUESTION_SCENE_KEYS, QuestionSceneSvg } from './QuestionSceneSvg';
+import { QUESTION_SIGN_KEYS, QuestionSignSvg } from './QuestionSignSvg';
 
 interface Props {
   tests: MockTest[];
@@ -493,7 +495,9 @@ export const QuizTab: React.FC<Props> = ({
   const pct = Math.round(((idx + 1) / questions.length) * 100);
   const answeredTotal = Object.keys(selections).filter((k) => (selections[Number(k)]?.length ?? 0) > 0).length;
   const baseUrl = import.meta.env.BASE_URL;
-  const cropImgUrl = q.cropImage ? `${baseUrl}${q.cropImage}` : null;
+  const hasVectorSign = QUESTION_SIGN_KEYS.has(qKey);
+  const hasVectorScene = QUESTION_SCENE_KEYS.has(qKey);
+  const cropImgUrl = !hasVectorSign && !hasVectorScene && q.cropImage ? `${baseUrl}${q.cropImage}` : null;
   const pageImgUrl = q.imagePage ? `${baseUrl}images/pages/${q.imagePage}.jpg` : null;
 
   return (
@@ -575,7 +579,37 @@ export const QuizTab: React.FC<Props> = ({
           </div>
         )}
 
-        {(cropImgUrl || pageImgUrl) && (
+        {hasVectorSign ? (
+          <div className="duo-img-card" style={{ padding: '18px 12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <QuestionSignSvg qKey={qKey} />
+            </div>
+            {pageImgUrl && (
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>
+                <button
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => openLightbox(pageImgUrl, `원본 (${q.imagePage})`)}
+                >
+                  <FileImage size={14} /> 원본 페이지
+                </button>
+              </div>
+            )}
+          </div>
+        ) : hasVectorScene ? (
+          <div className="duo-img-card" style={{ padding: 10 }}>
+            <QuestionSceneSvg qKey={qKey} />
+            {pageImgUrl && (
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: 8 }}>
+                <button
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => openLightbox(pageImgUrl, `원본 (${q.imagePage})`)}
+                >
+                  <FileImage size={14} /> 원본 페이지 비교
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (cropImgUrl || pageImgUrl) && (
           <div className="duo-img-card">
             {cropImgUrl && (
               <img
